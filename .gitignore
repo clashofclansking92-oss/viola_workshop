@@ -1,0 +1,34 @@
+# Segreti
+.env
+.env.*
+!.env.example
+
+# Backup del database (si conserva solo la cartella)
+backups/*
+!backups/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+dist/
+
+# IDE e sistema
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Log
+*.log

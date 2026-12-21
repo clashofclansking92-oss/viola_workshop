@@ -1,0 +1,512 @@
+# Gestionale Officina Meccanica
+
+Applicazione web per gestire una piccola officina meccanica: clienti, veicoli, appuntamenti,
+interventi, preventivi, promemoria di manutenzione e report. Funziona interamente sul PC
+dell'officina (con Docker) ed è utilizzabile da qualsiasi computer, tablet o telefono collegato
+alla stessa rete locale, tramite il browser.
+
+---
+
+## Indice
+
+1. [Cosa fa l'applicazione](#1-cosa-fa-lapplicazione)
+2. [Requisiti](#2-requisiti)
+3. [Installazione passo per passo](#3-installazione-passo-per-passo)
+4. [Accesso dagli altri PC della rete](#4-accesso-dagli-altri-pc-della-rete)
+5. [Primo accesso](#5-primo-accesso)
+6. [Uso quotidiano](#6-uso-quotidiano)
+7. [Notifiche ai clienti: email e WhatsApp](#7-notifiche-ai-clienti-email-e-whatsapp)
+8. [Backup dei dati](#8-backup-dei-dati)
+9. [Ripristino di un backup](#9-ripristino-di-un-backup)
+10. [Avvio, arresto, aggiornamento e log](#10-avvio-arresto-aggiornamento-e-log)
+11. [Dove sono salvati i dati](#11-dove-sono-salvati-i-dati)
+12. [Sicurezza](#12-sicurezza)
+13. [Risoluzione dei problemi](#13-risoluzione-dei-problemi)
+14. [Sezione tecnica](#14-sezione-tecnica)
+
+---
+
+## 1. Cosa fa l'applicazione
+
+| Sezione | A cosa serve |
+|---|---|
+| **Dashboard** | Riepilogo della giornata: appuntamenti di oggi, veicoli in officina, lavori in corso e da completare, preventivi in attesa, interventi completati, incassi del mese, prossime manutenzioni. |
+| **Clienti** | Anagrafica clienti (privati e aziende), ricerca per nome, cognome, telefono o email, storico completo e veicoli associati. |
+| **Veicoli** | Veicoli di ogni cliente (targa, marca, modello, alimentazione, chilometri...), ricerca per targa, storico interventi e manutenzioni previste. |
+| **Appuntamenti** | Calendario giornaliero e settimanale, elenco appuntamenti, avviso in caso di sovrapposizione di orari. |
+| **Interventi** | Scheda di lavoro per ogni veicolo che entra in officina: richiesta del cliente, diagnosi, lavorazioni, ricambi, altri costi, stato, totali con IVA e stampa PDF. |
+| **Preventivi** | Preventivi per il cliente con manodopera, ricambi e altri costi; stampa PDF; un preventivo approvato si trasforma in intervento con un clic. |
+| **Promemoria** | Manutenzioni programmate per ogni veicolo (tagliando, cambio olio, revisione, pneumatici, freni, batteria, distribuzione o personalizzate), con avvisi *Scaduta*, *In scadenza*, *Programmata*. Segnando una manutenzione come eseguita viene programmata automaticamente la successiva. |
+| **Report** | Interventi completati, incassi mensili, costi di manodopera e ricambi, preventivi in sospeso, storico clienti e veicoli. Esportazione in CSV (apribile con Excel). |
+| **Impostazioni** | Dati dell'officina (per i documenti stampati), aliquota IVA, tariffa oraria predefinita, categorie di lavorazione personalizzate, cambio password. |
+
+---
+
+## 2. Requisiti
+
+- Un PC con **Windows 10 o 11** (64 bit), almeno 8 GB di RAM consigliati.
+- **Docker Desktop** installato e avviato: <https://www.docker.com/products/docker-desktop/>
+  (durante l'installazione lasciare attiva l'opzione "WSL 2"; al termine riavviare il PC).
+- Facoltativo: un account email (es. Gmail) se si vogliono inviare email ai clienti.
+
+Per sapere se Docker è pronto: l'icona della balena in basso a destra (vicino all'orologio)
+deve essere ferma e Docker Desktop deve indicare "Engine running".
+
+> Consiglio: in Docker Desktop, *Settings > General*, attivare
+> **"Start Docker Desktop when you sign in"**, così l'applicazione riparte da sola
+> all'accensione del PC.
+
+---
+
+## 3. Installazione passo per passo
+
+Tutti i comandi vanno scritti in **PowerShell** (menu Start > digitare "PowerShell" > Invio).
+
+### Passo 1 - Copiare i file del programma
+
+Copiare la cartella del programma sul PC, ad esempio in `C:\Officina`.
+Poi aprire PowerShell in quella cartella:
+
+```powershell
+cd C:\Officina
+```
+
+### Passo 2 - Creare il file di configurazione `.env`
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Nel Blocco note che si apre **cambiare obbligatoriamente** questi tre valori:
+
+| Variabile | Cosa inserire |
+|---|---|
+| `POSTGRES_PASSWORD` | Password del database (solo lettere e numeri). |
+| `SECRET_KEY` | Chiave segreta casuale di almeno 32 caratteri (vedi sotto). |
+| `ADMIN_PASSWORD` | Password iniziale per entrare nel programma (almeno 8 caratteri). |
+
+Facoltativi: `ADMIN_USERNAME` (nome utente, predefinito `admin`), `APP_PORT` (porta, predefinita `8080`).
+
+**Come generare valori casuali sicuri** (copiare il risultato nel file `.env`):
+
+```powershell
+# Per SECRET_KEY
+$b = New-Object byte[] 48; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+
+# Per POSTGRES_PASSWORD (solo lettere e numeri)
+$b = New-Object byte[] 20; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [BitConverter]::ToString($b).Replace('-','')
+```
+
+In alternativa, con Docker:
+
+```powershell
+docker run --rm python:3.12-alpine python -c "import secrets;print(secrets.token_urlsafe(48))"
+```
+
+Salvare il file e chiudere il Blocco note.
+
+> Il file `.env` contiene le password: non inviarlo a nessuno e conservarne una copia sicura
+> (ad esempio su una chiavetta USB tenuta in cassaforte). Senza di esso i backup restano
+> utilizzabili, ma andrà ricreata la configurazione.
+
+> Se dimenticate di impostare una delle tre variabili obbligatorie, Docker si ferma con un
+> messaggio del tipo `Impostare SECRET_KEY nel file .env`.
+
+### Passo 3 - Avviare l'applicazione
+
+```powershell
+docker compose up -d --build
+```
+
+La prima volta servono alcuni minuti (vengono scaricati e preparati i componenti).
+Al termine controllare che tutto sia attivo:
+
+```powershell
+docker compose ps
+```
+
+I tre servizi `db`, `backend` e `frontend` devono risultare `running` / `healthy`.
+
+### Passo 4 - Aprire il programma
+
+Aprire il browser (Chrome, Edge, Firefox) all'indirizzo:
+
+**<http://localhost:8080>**
+
+(se avete cambiato `APP_PORT`, sostituite `8080` con il numero scelto).
+
+---
+
+## 4. Accesso dagli altri PC della rete
+
+Da altri computer, tablet o telefoni collegati alla **stessa rete** (stesso Wi-Fi / router):
+
+1. Sul PC dove gira il programma, in PowerShell scrivere:
+   ```powershell
+   ipconfig
+   ```
+   e annotare l'**Indirizzo IPv4** della scheda di rete in uso (es. `192.168.1.50`).
+2. Dagli altri dispositivi aprire il browser su `http://192.168.1.50:8080`.
+
+Consigli:
+
+- Conviene assegnare al PC un **indirizzo IP fisso** (dal router o dalle impostazioni di rete
+  di Windows), così l'indirizzo non cambia nel tempo.
+- La rete di Windows deve essere impostata come **"Privata"**
+  (Impostazioni > Rete e Internet > proprietà della rete).
+- Se dagli altri PC la pagina non si apre, potrebbe bloccarla il **Firewall di Windows**.
+  Aprire PowerShell **come amministratore** e consentire la porta:
+  ```powershell
+  New-NetFirewallRule -DisplayName "Gestionale Officina" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
+  ```
+
+---
+
+## 5. Primo accesso
+
+1. Aprire il programma e accedere con `ADMIN_USERNAME` e `ADMIN_PASSWORD` scritti nel file `.env`.
+2. Andare in **Impostazioni** e:
+   - **cambiare subito la password** (la nuova password vale da quel momento; quella nel file
+     `.env` serve solo per creare l'amministratore al primo avvio);
+   - inserire i dati dell'officina (nome, indirizzo, telefono, partita IVA) che compariranno
+     sui PDF;
+   - verificare **aliquota IVA** e **tariffa oraria** predefinita;
+   - aggiungere eventuali categorie di lavorazione personalizzate.
+
+La sessione scade automaticamente dopo 8 ore (valore `ACCESS_TOKEN_EXPIRE_MINUTES`):
+a quel punto viene richiesto di nuovo l'accesso.
+
+---
+
+## 6. Uso quotidiano
+
+Un flusso di lavoro tipico:
+
+1. **Cliente nuovo** → *Clienti > Nuovo cliente*, poi aggiungere il suo veicolo
+   (*Veicoli > Nuovo veicolo* oppure dalla scheda del cliente).
+2. **Prenotazione** → *Appuntamenti*: scegliere giorno e ora nel calendario. Se l'orario si
+   sovrappone a un altro appuntamento il programma avvisa e chiede conferma.
+3. **Preventivo** (se richiesto) → *Preventivi > Nuovo*: aggiungere manodopera, ricambi e altri
+   costi; i totali e l'IVA sono calcolati in automatico. Stampare il PDF o inviarlo al cliente.
+   Quando il cliente accetta, impostare lo stato **Approvato** e premere **Converti in intervento**.
+4. **Arrivo del veicolo** → *Interventi > Nuovo* (o dal preventivo approvato): registrare
+   chilometri, richiesta del cliente, diagnosi. Aggiungere le lavorazioni (con ore e tariffa),
+   i ricambi usati e gli altri costi. Aggiornare lo stato: *Aperto → In lavorazione →
+   In attesa ricambi / In attesa autorizzazione cliente → Completato → Consegnato*.
+5. **Consegna e pagamento** → impostare lo stato *Consegnato* e la **data di pagamento**:
+   l'importo entra negli **incassi del mese**. Stampare il riepilogo PDF dell'intervento.
+6. **Manutenzioni future** → *Promemoria*: programmare il prossimo tagliando, la revisione,
+   ecc. per data e/o chilometri. Le scadenze compaiono in Dashboard; quando la manutenzione
+   viene eseguita, segnarla come completata e il programma propone la successiva.
+7. **Fine mese** → *Report*: incassi, manodopera, ricambi; pulsante **CSV** per aprire i dati
+   con Excel.
+
+Le eliminazioni chiedono sempre conferma. Un cliente con veicoli, interventi o preventivi
+non può essere eliminato, per non perdere lo storico.
+
+---
+
+## 7. Notifiche ai clienti: email e WhatsApp
+
+Dalle schede di promemoria, preventivi, interventi e appuntamenti è possibile inviare un
+messaggio al cliente con il testo già pronto in italiano (modificabile prima dell'invio).
+I promemoria sono comunque **sempre visibili dentro l'applicazione**, anche senza configurare
+nulla.
+
+### WhatsApp - nessuna configurazione
+
+Il pulsante **WhatsApp** apre WhatsApp Web o WhatsApp Desktop (link `wa.me`) con il numero del
+cliente e il messaggio già scritto: basta premere **Invio**. Non serve alcun account aziendale né
+servizio a pagamento; è sufficiente aver effettuato l'accesso a WhatsApp sul PC.
+Ai numeri salvati senza prefisso internazionale viene aggiunto il prefisso
+`DEFAULT_PHONE_PREFIX` (predefinito `39`, Italia).
+
+### Email - facoltativa
+
+Per inviare email (con il PDF di preventivo o intervento allegato) compilare nel file `.env`
+la sezione SMTP. Esempio con **Gmail**:
+
+1. Attivare la *Verifica in due passaggi* sull'account Google.
+2. Creare una **Password per le app**: <https://myaccount.google.com/apppasswords>
+   (si ottiene un codice di 16 lettere).
+3. Nel file `.env`:
+   ```ini
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_SECURITY=starttls
+   SMTP_USERNAME=officina.rossi@gmail.com
+   SMTP_PASSWORD=abcdefghijklmnop
+   SMTP_FROM="Officina Rossi <officina.rossi@gmail.com>"
+   ```
+4. Applicare la modifica:
+   ```powershell
+   docker compose up -d
+   ```
+
+Per un altro provider (Aruba, Libero, la casella del proprio dominio...) usare i dati SMTP
+forniti dal provider; per la porta 465 impostare `SMTP_SECURITY=ssl`.
+Se `SMTP_HOST` è vuoto, il pulsante email resta disattivato.
+
+---
+
+## 8. Backup dei dati
+
+**Fate backup regolari.** Il backup salva tutto il database in un unico file nella cartella
+`backups` del programma, con nome tipo `officina_20250131_190000.dump`.
+Lo script **non cancella mai** i backup precedenti.
+
+### Backup manuale
+
+Con l'applicazione avviata, da PowerShell nella cartella del programma:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\backup.ps1
+```
+
+(su Linux/macOS: `./scripts/backup.sh`)
+
+### Backup automatico ogni sera (Utilità di pianificazione di Windows)
+
+Questo comando crea un'attività che esegue il backup ogni giorno alle 19:00
+(sostituire `C:\Officina` con la cartella reale del programma):
+
+```powershell
+schtasks /Create /TN "Backup Gestionale Officina" /SC DAILY /ST 19:00 /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Officina\scripts\backup.ps1"
+```
+
+- L'attività funziona quando l'utente ha effettuato l'accesso a Windows e Docker Desktop è avviato.
+- Per provarla subito: `schtasks /Run /TN "Backup Gestionale Officina"`
+- Per eliminarla: `schtasks /Delete /TN "Backup Gestionale Officina"`
+- Se il percorso contiene spazi, usare: `/TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"C:\Mia Officina\scripts\backup.ps1\""`
+
+### Copia su disco esterno
+
+Un backup sullo stesso PC non protegge da guasti o furti. **Almeno una volta alla settimana**
+copiare la cartella `backups` su un disco esterno o una chiavetta USB, ad esempio:
+
+```powershell
+robocopy C:\Officina\backups E:\BackupOfficina *.dump
+```
+
+(`E:` è la lettera del disco esterno). Insieme ai backup conservare una copia del file `.env`.
+
+Poiché i backup non vengono mai cancellati automaticamente, ogni tanto è possibile spostare
+quelli più vecchi sul disco esterno per liberare spazio.
+
+---
+
+## 9. Ripristino di un backup
+
+> **Attenzione:** il ripristino **sostituisce** tutti i dati attuali con quelli del backup.
+
+1. Vedere i backup disponibili:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\restore.ps1
+   ```
+2. Ripristinare quello scelto:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\restore.ps1 .\backups\officina_20250131_190000.dump
+   ```
+3. Scrivere `RIPRISTINA` quando richiesto.
+
+Lo script, in ordine: crea un **backup di sicurezza** dello stato attuale, ferma il backend,
+ripristina il database, riavvia il backend. Se qualcosa va storto, il backup di sicurezza
+appena creato è nella cartella `backups`.
+
+Per saltare la conferma (uso esperto): aggiungere `-Force` (su Linux/macOS:
+`./scripts/restore.sh <file> --yes`).
+
+**Ripristino su un PC nuovo:** installare il programma come al punto 3 (con un file `.env`
+che abbia le stesse impostazioni `POSTGRES_USER` / `POSTGRES_DB`), avviarlo, copiare il file
+`.dump` nella cartella `backups` ed eseguire il ripristino.
+
+---
+
+## 10. Avvio, arresto, aggiornamento e log
+
+Tutti i comandi vanno eseguiti nella cartella del programma.
+
+| Operazione | Comando |
+|---|---|
+| Avviare | `docker compose up -d` |
+| Fermare (i dati restano) | `docker compose stop` oppure `docker compose down` |
+| Riavviare | `docker compose restart` |
+| Stato dei servizi | `docker compose ps` |
+| Log del backend (Ctrl+C per uscire) | `docker compose logs -f backend` |
+| Log di tutti i servizi | `docker compose logs -f` |
+
+I servizi ripartono automaticamente dopo un riavvio del PC (se Docker Desktop si avvia
+all'accesso a Windows).
+
+### Aggiornare il programma
+
+1. Fare un backup (`.\scripts\backup.ps1`).
+2. Sostituire i file del programma con la nuova versione **mantenendo** il file `.env` e la
+   cartella `backups`.
+3. Ricostruire e riavviare:
+   ```powershell
+   docker compose up -d --build
+   ```
+   Gli aggiornamenti del database (migrazioni) vengono applicati automaticamente all'avvio.
+
+---
+
+## 11. Dove sono salvati i dati
+
+I dati sono salvati in un **volume Docker** chiamato `postgres_data`, separato dai container.
+Fermare, riavviare, aggiornare o ricostruire l'applicazione **non** cancella i dati.
+
+> **ATTENZIONE: il comando `docker compose down -v` (con `-v`) CANCELLA DEFINITIVAMENTE il
+> database.** Non usatelo mai, a meno di voler davvero ripartire da zero dopo aver fatto un
+> backup. Lo stesso vale per "Delete" sui volumi in Docker Desktop o per
+> `docker volume prune`.
+
+---
+
+## 12. Sicurezza
+
+- Il programma è pensato per la **rete locale dell'officina**. **Non esporlo su Internet**:
+  non aprire/inoltrare la porta sul router (port forwarding) e non usare servizi che lo
+  rendano raggiungibile dall'esterno.
+- Cambiare **tutte** le password di esempio del file `.env` prima del primo avvio e cambiare
+  la password dell'amministratore al primo accesso.
+- Le password sono salvate solo in forma cifrata (hash), mai in chiaro.
+- Dopo **5 tentativi di accesso errati** l'accesso viene bloccato per **15 minuti**
+  (`LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_MINUTES`).
+- La sessione scade automaticamente (predefinito 8 ore, `ACCESS_TOKEN_EXPIRE_MINUTES`).
+- Database e backend non sono raggiungibili direttamente dalla rete: è esposta solo la porta
+  dell'interfaccia web (`APP_PORT`).
+- Il file `.env` e i backup contengono dati riservati dei clienti: custodirli con cura.
+- Bloccare il PC (Win+L) quando ci si allontana e usare un account Windows con password.
+
+---
+
+## 13. Risoluzione dei problemi
+
+**"port is already allocated" / la porta 8080 è occupata**
+Un altro programma usa la porta. Nel file `.env` cambiare ad esempio `APP_PORT=8090`, poi
+`docker compose up -d` e aprire `http://localhost:8090`.
+
+**Il backend risulta `unhealthy` o la pagina mostra errori di connessione**
+Guardare i log: `docker compose logs --tail 100 backend`. Cause frequenti:
+- `SECRET_KEY` più corta di 32 caratteri;
+- `POSTGRES_PASSWORD` cambiata **dopo** il primo avvio: il database conserva la password
+  iniziale. Rimettere nel `.env` la password originale.
+- caratteri speciali (`@ : / ? # %`) nella password del database: usare solo lettere e numeri
+  (solo al primo avvio; dopo vale il punto precedente).
+
+**"Impostare ... nel file .env"**
+Manca il file `.env` o una delle variabili obbligatorie: vedere il passo 2 dell'installazione.
+
+**Docker non risponde / "cannot connect to the Docker daemon"**
+Avviare Docker Desktop e attendere che sia pronto ("Engine running").
+
+**Password dell'amministratore dimenticata**
+1. Nel file `.env` scrivere una nuova password in `ADMIN_PASSWORD`.
+2. Eseguire:
+   ```powershell
+   docker compose up -d
+   docker compose exec backend python -m app.reset_admin_password
+   ```
+3. Accedere con la nuova password e, se si vuole, cambiarla da *Impostazioni*.
+
+**Gli altri PC non raggiungono il programma**
+Vedere il punto 4 (indirizzo IP, rete "Privata", firewall).
+
+**Le email non partono**
+Verificare i dati SMTP nel `.env` (per Gmail serve la *password per le app*, non la password
+normale), applicare con `docker compose up -d` e controllare `docker compose logs backend`.
+
+---
+
+## 14. Sezione tecnica
+
+### Architettura
+
+| Servizio | Tecnologia | Note |
+|---|---|---|
+| `db` | PostgreSQL 16 (alpine) | Volume persistente `postgres_data`, non esposto in rete. |
+| `backend` | Python 3.12, FastAPI, SQLAlchemy 2.0, Pydantic, Alembic | API REST su `/api` (porta interna 8000, non esposta). All'avvio esegue `alembic upgrade head`, poi `python -m app.initial_data` (amministratore e impostazioni predefinite), poi uvicorn. Autenticazione JWT, password con hash. |
+| `frontend` | React, TypeScript, Vite, Tailwind CSS, servito da nginx | Unica porta pubblicata (`APP_PORT` → 80). nginx inoltra `/api/` al backend, quindi browser e API condividono la stessa origine. |
+
+Ordine di avvio garantito dagli healthcheck: `db` (pg_isready) → `backend` (`/api/health`) →
+`frontend`. Tutti i servizi hanno `restart: unless-stopped` e log limitati (3 file da 10 MB).
+
+Il contratto delle API è documentato in [docs/API.md](docs/API.md).
+
+### Variabili d'ambiente
+
+Tutte le variabili sono descritte in [.env.example](.env.example). Al container del database
+vengono passate solo le variabili `POSTGRES_*`; al backend solo quelle che gli servono
+(`DATABASE_URL` è composta da docker-compose). Nessun segreto arriva al frontend.
+
+### Modalità sviluppo
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+- backend con ricaricamento automatico (`uvicorn --reload`), codice montato da `./backend`,
+  dipendenze di test installate (`INSTALL_DEV=true`); API su `http://127.0.0.1:8000`
+  (documentazione interattiva su `/docs` se abilitata dal backend);
+- frontend con server di sviluppo Vite su `http://localhost:5173` (codice montato da
+  `./frontend`, `VITE_API_TARGET=http://backend:8000`);
+- PostgreSQL raggiungibile da questo PC su `127.0.0.1:5432`.
+
+Richiede Docker Compose 2.24 o successivo.
+
+### Test
+
+Test automatici del backend (pytest, usano SQLite in memoria, non serve il database):
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm backend pytest
+```
+
+Verifica della compilazione del frontend (richiede Node.js 22):
+
+```powershell
+cd frontend; npm install; npm run build
+```
+
+### Struttura del progetto
+
+```
+.
+├── backend/                 API FastAPI
+│   ├── app/
+│   │   ├── api/             rotte REST
+│   │   ├── core/            configurazione, sicurezza, database
+│   │   ├── models/          modelli SQLAlchemy
+│   │   ├── schemas/         schemi Pydantic
+│   │   ├── services/        logica (calcolo costi, PDF, email, ...)
+│   │   └── main.py
+│   ├── migrations/          migrazioni Alembic
+│   ├── tests/               test pytest
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/                interfaccia React + TypeScript
+│   ├── src/ (components, pages, services, hooks, types)
+│   ├── package.json
+│   └── Dockerfile
+├── docs/API.md              contratto delle API
+├── scripts/
+│   ├── backup.ps1 / backup.sh
+│   └── restore.ps1 / restore.sh
+├── backups/                 file di backup (esclusi da Git)
+├── docker-compose.yml       configurazione di produzione
+├── docker-compose.dev.yml   override per lo sviluppo
+├── .env.example             esempio di configurazione
+└── README.md
+```
+
+### Backup: dettagli tecnici
+
+`backup.ps1` esegue `pg_dump -Fc` dentro il container `db` su un file temporaneo in `/tmp`,
+lo copia con `docker compose cp` in `./backups/` e rimuove il file temporaneo (si evita il
+reindirizzamento dell'output binario, che in Windows PowerShell 5.1 corromperebbe il file).
+`restore.ps1` crea un backup di sicurezza, ferma il backend, esegue
+`pg_restore --clean --if-exists --no-owner` e riavvia il backend. Gli script possono essere
+lanciati da qualunque cartella e leggono `POSTGRES_USER` / `POSTGRES_DB` dal file `.env`
+(predefinito `officina`).
