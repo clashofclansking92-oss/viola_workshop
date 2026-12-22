@@ -1,9 +1,15 @@
-# Gestionale Officina Meccanica
+# Autofficina Viola - Sito e Gestionale Officina
 
-Applicazione web per gestire una piccola officina meccanica: clienti, veicoli, appuntamenti,
-interventi, preventivi, promemoria di manutenzione e report. Funziona interamente sul PC
-dell'officina (con Docker) ed è utilizzabile da qualsiasi computer, tablet o telefono collegato
-alla stessa rete locale, tramite il browser.
+Questo progetto contiene due parti, servite dallo stesso indirizzo:
+
+| Indirizzo | Cosa contiene | Chi lo vede |
+|-----------|---------------|-------------|
+| `/` | **Sito pubblico** di Autofficina Viola: servizi, orari, contatti, mappa, pulsanti per chiamare e scrivere su WhatsApp. | Chiunque |
+| `/administrator` | **Gestionale** dell'officina: clienti, veicoli, appuntamenti, interventi, preventivi, promemoria di manutenzione e report. | Solo chi ha nome utente e password |
+
+Tutto funziona sul PC dell'officina (con Docker). Sito e gestionale si adattano a computer, tablet e
+smartphone. Il sito può essere pubblicato su Internet in modo sicuro con **Cloudflare Tunnel**
+(vedi [sezione 12](#12-sicurezza)).
 
 ---
 
@@ -84,7 +90,7 @@ Nel Blocco note che si apre **cambiare obbligatoriamente** questi tre valori:
 |---|---|
 | `POSTGRES_PASSWORD` | Password del database (solo lettere e numeri). |
 | `SECRET_KEY` | Chiave segreta casuale di almeno 32 caratteri (vedi sotto). |
-| `ADMIN_PASSWORD` | Password iniziale per entrare nel programma (almeno 8 caratteri). |
+| `ADMIN_PASSWORD` | Password iniziale per entrare nel programma (almeno 12 caratteri). |
 
 Facoltativi: `ADMIN_USERNAME` (nome utente, predefinito `admin`), `APP_PORT` (porta, predefinita `8080`).
 
@@ -132,7 +138,8 @@ I tre servizi `db`, `backend` e `frontend` devono risultare `running` / `healthy
 
 Aprire il browser (Chrome, Edge, Firefox) all'indirizzo:
 
-**<http://localhost:8080>**
+- Sito pubblico: **<http://localhost:8080>**
+- Gestionale: **<http://localhost:8080/administrator>**
 
 (se avete cambiato `APP_PORT`, sostituite `8080` con il numero scelto).
 
@@ -147,7 +154,7 @@ Da altri computer, tablet o telefoni collegati alla **stessa rete** (stesso Wi-F
    ipconfig
    ```
    e annotare l'**Indirizzo IPv4** della scheda di rete in uso (es. `192.168.1.50`).
-2. Dagli altri dispositivi aprire il browser su `http://192.168.1.50:8080`.
+2. Dagli altri dispositivi aprire il browser su `http://192.168.1.50:8080/administrator`.
 
 Consigli:
 
@@ -165,10 +172,11 @@ Consigli:
 
 ## 5. Primo accesso
 
-1. Aprire il programma e accedere con `ADMIN_USERNAME` e `ADMIN_PASSWORD` scritti nel file `.env`.
+1. Aprire `/administrator` e accedere con `ADMIN_USERNAME` e `ADMIN_PASSWORD` scritti nel file `.env`.
 2. Andare in **Impostazioni** e:
    - **cambiare subito la password** (la nuova password vale da quel momento; quella nel file
-     `.env` serve solo per creare l'amministratore al primo avvio);
+     `.env` serve solo per creare l'amministratore al primo avvio). Servono almeno
+     **12 caratteri**; cambiando password tutte le altre sessioni aperte vengono chiuse;
    - inserire i dati dell'officina (nome, indirizzo, telefono, partita IVA) che compariranno
      sui PDF;
    - verificare **aliquota IVA** e **tariffa oraria** predefinita;
@@ -366,19 +374,78 @@ Fermare, riavviare, aggiornare o ricostruire l'applicazione **non** cancella i d
 
 ## 12. Sicurezza
 
-- Il programma è pensato per la **rete locale dell'officina**. **Non esporlo su Internet**:
-  non aprire/inoltrare la porta sul router (port forwarding) e non usare servizi che lo
-  rendano raggiungibile dall'esterno.
-- Cambiare **tutte** le password di esempio del file `.env` prima del primo avvio e cambiare
-  la password dell'amministratore al primo accesso.
-- Le password sono salvate solo in forma cifrata (hash), mai in chiaro.
-- Dopo **5 tentativi di accesso errati** l'accesso viene bloccato per **15 minuti**
-  (`LOGIN_MAX_ATTEMPTS`, `LOGIN_WINDOW_MINUTES`).
+### Protezioni già attive
+
+- **Area riservata separata**: il gestionale è solo sotto `/administrator`; il suo codice non viene
+  nemmeno scaricato da chi visita il sito pubblico. L'area riservata e le API non sono indicizzate
+  dai motori di ricerca (`X-Robots-Tag: noindex`).
+- **Tutte le API (tranne login e stato) richiedono il login.** La protezione vera è sul server:
+  conoscere l'indirizzo `/administrator` non basta per vedere alcun dato.
+- **Password** salvate solo come hash Argon2, mai in chiaro. Minimo 12 caratteri.
+- **Cambio password = chiusura di tutte le altre sessioni** (anche su altri dispositivi).
+- **Blocco dei tentativi**: dopo 5 errori per lo stesso utente e IP, oppure 20 errori totali dallo
+  stesso IP, l'accesso è bloccato per 15 minuti (`LOGIN_MAX_ATTEMPTS`,
+  `LOGIN_MAX_ATTEMPTS_PER_IP`, `LOGIN_WINDOW_MINUTES`). In più nginx limita il login a pochi
+  tentativi al minuto per IP e limita il traffico generale.
+- **IP reale del visitatore** letto dall'header `CF-Connecting-IP` di Cloudflare solo per le
+  connessioni provenienti da reti private (cloudflared): da Internet non è falsificabile.
+- **Header di sicurezza**: Content-Security-Policy restrittiva (solo script e stili locali),
+  `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy`, HSTS quando la pagina è servita in HTTPS.
+- **Nessuna risorsa esterna e nessun cookie** sul sito pubblico: font inclusi nel sito; la mappa
+  Google viene caricata solo se il visitatore preme "Mostra la mappa".
+- **Documentazione API (`/api/docs`) disattivata** (`ENABLE_API_DOCS=false`).
+- File nascosti (`.env`, `.git`...) e file di backup non vengono mai serviti.
+- Database e backend non sono raggiungibili dalla rete: è esposta solo la porta web.
 - La sessione scade automaticamente (predefinito 8 ore, `ACCESS_TOKEN_EXPIRE_MINUTES`).
-- Database e backend non sono raggiungibili direttamente dalla rete: è esposta solo la porta
-  dell'interfaccia web (`APP_PORT`).
+
+### Pubblicare il sito su Internet con Cloudflare Tunnel
+
+Cloudflare Tunnel pubblica il sito **senza aprire porte sul router**: è cloudflared che si
+collega a Cloudflare, e il traffico arriva già in HTTPS.
+
+1. Su <https://one.dash.cloudflare.com> > **Networks > Tunnels** creare un tunnel di tipo
+   *Cloudflared* e copiare il **token**.
+2. Nella scheda **Public Hostname** del tunnel aggiungere il dominio (es. `www.autofficinaviola.it`)
+   con servizio **HTTP** e URL **`frontend:80`**.
+3. Nel file `.env` aggiungere:
+   ```
+   COMPOSE_PROFILES=tunnel
+   CLOUDFLARE_TUNNEL_TOKEN=<token copiato>
+   APP_BIND=127.0.0.1
+   ```
+   `APP_BIND=127.0.0.1` è facoltativo: rende il sito raggiungibile solo tramite il tunnel e da
+   questo PC (non dagli altri dispositivi della rete locale).
+4. Riavviare: `docker compose up -d --build`.
+
+**Fortemente consigliato - proteggere `/administrator` con Cloudflare Access** (gratuito fino a
+50 utenti). Così chi non è autorizzato non vede nemmeno la pagina di login:
+
+1. Zero Trust > **Access > Applications > Add an application > Self-hosted**.
+2. Dominio: quello del sito; **Path: `administrator`**. Aggiungere una seconda voce di percorso
+   con lo stesso dominio e **Path: `api`**.
+3. Policy **Allow** con *Include > Emails* = gli indirizzi email del titolare e dei collaboratori.
+4. All'accesso Cloudflare invierà un codice via email; dopo si vede il normale login del gestionale.
+
+Altre impostazioni consigliate nel pannello Cloudflare del dominio: **SSL/TLS > Edge Certificates >
+Always Use HTTPS** attivo; **Security > WAF**: regola di *rate limiting* su `/api/auth/login`;
+**Security > Bots > Bot Fight Mode** attivo.
+
+### Buone abitudini
+
+- Cambiare **tutte** le password di esempio del file `.env` prima del primo avvio, usare una
+  `SECRET_KEY` casuale e cambiare la password dell'amministratore al primo accesso.
+- Usare password lunghe e diverse per ogni utente (un gestore di password aiuta).
 - Il file `.env` e i backup contengono dati riservati dei clienti: custodirli con cura.
+- Aggiornare periodicamente le immagini Docker: `docker compose pull && docker compose up -d --build`.
 - Bloccare il PC (Win+L) quando ci si allontana e usare un account Windows con password.
+
+### Modificare i contenuti del sito pubblico
+
+Indirizzo, telefono, email, orari, link social e testi sono in
+`frontend/src/landing/business.ts` e `frontend/src/landing/LandingPage.tsx`; il logo è in
+`frontend/public/landing/`. Le informazioni per Google (dati strutturati) sono in
+`frontend/index.html`. Dopo una modifica: `docker compose up -d --build`.
 
 ---
 
@@ -487,7 +554,13 @@ cd frontend; npm install; npm run build
 │   ├── requirements.txt
 │   └── Dockerfile
 ├── frontend/                interfaccia React + TypeScript
-│   ├── src/ (components, pages, services, hooks, types)
+│   ├── src/
+│   │   ├── main.tsx         sceglie sito pubblico o gestionale in base al percorso
+│   │   ├── landing/         sito pubblico (/)
+│   │   ├── AdminRoot.tsx    gestionale (/administrator), caricato solo quando serve
+│   │   └── components, pages, services, hooks, types
+│   ├── public/landing/      logo dell'officina
+│   ├── nginx/               configurazione nginx: header di sicurezza, limiti, proxy API
 │   ├── package.json
 │   └── Dockerfile
 ├── docs/API.md              contratto delle API

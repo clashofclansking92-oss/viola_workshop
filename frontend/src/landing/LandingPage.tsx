@@ -503,7 +503,9 @@ function HoursAndContacts() {
                       {DAY_NAMES[d]}
                       {isToday && <span className="ml-2 rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">Oggi</span>}
                     </dt>
-                    <dd className={`text-right tabular-nums ${HOURS[d].length ? 'text-ink' : 'text-slate-400'} ${isToday ? 'font-semibold' : ''}`}>{formatSlots(HOURS[d])}</dd>
+                    <dd className={`flex flex-col items-end gap-x-3 text-right tabular-nums sm:flex-row ${HOURS[d].length ? 'text-ink' : 'text-slate-400'} ${isToday ? 'font-semibold' : ''}`}>
+                      {HOURS[d].length ? HOURS[d].map((slot) => <span key={slot[0]} className="whitespace-nowrap">{formatSlots([slot])}</span>) : 'Chiuso'}
+                    </dd>
                   </div>
                 )
               })}
