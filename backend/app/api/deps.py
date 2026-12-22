@@ -1,3 +1,4 @@
+import hmac
 from typing import Annotated, TypeVar
 
 from fastapi import Depends, HTTPException, status
@@ -5,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import Base, get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, password_fingerprint
 from app.models import User, WorkshopSettings
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -24,11 +25,15 @@ def get_current_user(
     )
     if credentials is None:
         raise unauthorized
-    username = decode_access_token(credentials.credentials)
-    if username is None:
+    decoded = decode_access_token(credentials.credentials)
+    if decoded is None:
         raise unauthorized
+    username, fingerprint = decoded
     user = db.query(User).filter(User.username == username).one_or_none()
     if user is None or not user.is_active:
+        raise unauthorized
+    # Password cambiata dopo l'emissione del token: sessione non più valida.
+    if not hmac.compare_digest(fingerprint, password_fingerprint(user.password_hash)):
         raise unauthorized
     return user
 

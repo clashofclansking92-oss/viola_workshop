@@ -24,11 +24,12 @@ from app.core.config import get_settings
 
 logger = logging.getLogger("officina")
 
+_docs = get_settings().enable_api_docs
 app = FastAPI(
     title="Gestionale Officina",
-    docs_url="/api/docs",
+    docs_url="/api/docs" if _docs else None,
     redoc_url=None,
-    openapi_url="/api/openapi.json",
+    openapi_url="/api/openapi.json" if _docs else None,
 )
 
 _cors = get_settings().cors_origin_list

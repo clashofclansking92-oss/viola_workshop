@@ -47,6 +47,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
       LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
+      LOGIN_MAX_ATTEMPTS_PER_IP: ${LOGIN_MAX_ATTEMPTS_PER_IP:-20}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -73,11 +75,28 @@ services:
     environment:
       TZ: ${TZ:-Europe/Rome}
     ports:
-      - "${APP_PORT:-8080}:80"
+      # APP_BIND=127.0.0.1 rende il sito raggiungibile SOLO tramite Cloudflare Tunnel
+      # (e da questo PC), non dagli altri dispositivi della rete locale.
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+    logging: *default-logging
+
+  # Cloudflare Tunnel (facoltativo): pubblica il sito su Internet senza aprire porte sul
+  # router. Si attiva con COMPOSE_PROFILES=tunnel e CLOUDFLARE_TUNNEL_TOKEN nel file .env.
+  # Nel pannello Cloudflare impostare come servizio dell'hostname pubblico: http://frontend:80
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      frontend:
+        condition: service_healthy
     logging: *default-logging

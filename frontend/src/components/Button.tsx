@@ -13,12 +13,13 @@ const VARIANTS: Record<Variant, string> = {
 }
 
 const SIZES: Record<Size, string> = {
-  sm: 'px-2.5 py-1 text-xs',
-  md: 'px-3.5 py-2 text-sm',
+  // Su smartphone le aree di tocco sono più alte (almeno 36/44 px).
+  sm: 'px-2.5 py-1 text-xs max-sm:min-h-9 max-sm:px-3',
+  md: 'px-3.5 py-2 text-sm max-sm:min-h-11',
 }
 
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md'): string {
-  return `inline-flex items-center justify-center gap-1.5 rounded-md border font-medium shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]}`
+  return `inline-flex items-center justify-center gap-1.5 rounded-md border font-medium shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]}`
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

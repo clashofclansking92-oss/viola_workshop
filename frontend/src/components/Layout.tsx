@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 
 interface NavItem {
@@ -36,7 +36,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
           end={item.to === '/'}
           onClick={onNavigate}
           className={({ isActive }) =>
-            `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
+            `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium lg:py-2 ${
               isActive ? 'bg-blue-700 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
             }`
           }
@@ -82,6 +82,16 @@ function Brand() {
 
 export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const location = useLocation()
+
+  // Chiude il menu mobile cambiando pagina o premendo Esc.
+  useEffect(() => setMenuOpen(false), [location.pathname])
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -97,20 +107,24 @@ export function Layout() {
       </aside>
 
       {/* Header mobile */}
-      <header className="mobile-header sticky top-0 z-30 bg-slate-900 lg:hidden">
-        <div className="flex items-center justify-between px-4 py-3">
+      <header className="mobile-header sticky top-0 z-30 bg-slate-900 pt-[env(safe-area-inset-top)] lg:hidden">
+        <div className="flex items-center justify-between px-4 py-2.5">
           <Brand />
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
-            className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-200"
+            className="flex h-11 items-center gap-2 rounded-md border border-slate-700 px-3 text-sm text-slate-200 hover:bg-slate-800"
             aria-expanded={menuOpen}
+            aria-controls="menu-mobile"
           >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
+              {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
             {menuOpen ? 'Chiudi' : 'Menu'}
           </button>
         </div>
         {menuOpen && (
-          <div className="border-t border-slate-800 pt-2">
+          <div id="menu-mobile" className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-slate-800 pt-2">
             <NavList onNavigate={() => setMenuOpen(false)} />
             <UserBox />
           </div>
@@ -118,7 +132,7 @@ export function Layout() {
       </header>
 
       <main className="lg:pl-60">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:px-8">
           <Outlet />
         </div>
       </main>

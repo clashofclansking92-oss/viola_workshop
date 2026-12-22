@@ -1,15 +1,43 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Archivo Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Viola del logo dell'officina (#7E4A94 = brand-600) */
+  --color-brand-50: #f8f3fa;
+  --color-brand-100: #efe4f4;
+  --color-brand-200: #dfc9e9;
+  --color-brand-300: #c6a2d7;
+  --color-brand-400: #a87bc0;
+  --color-brand-500: #9160ab;
+  --color-brand-600: #7e4a94;
+  --color-brand-700: #693c7c;
+  --color-brand-800: #553166;
+  --color-brand-900: #3f244c;
+  --color-brand-950: #26142f;
+  --color-ink: #121014;
 }
 
 @layer base {
   html {
     color: var(--color-slate-800);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
   body {
     -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-blue-600);
+    outline-offset: 2px;
   }
   button:not(:disabled),
   [role='button']:not(:disabled) {
@@ -19,7 +47,7 @@
 
 @layer components {
   .field {
-    @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-xs placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+    @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-800 shadow-xs placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
   }
   .field-error {
     @apply border-red-400 focus:border-red-500 focus:ring-red-500/20;
@@ -41,6 +69,90 @@
   }
   .link {
     @apply font-medium text-blue-700 hover:text-blue-900 hover:underline;
+  }
+}
+
+/* Animazioni d'ingresso del sito pubblico (disattivate con prefers-reduced-motion
+   tramite le classi motion-safe:). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes spin-in {
+  from {
+    opacity: 0;
+    transform: rotate(-60deg) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- Tabelle su smartphone: ogni riga diventa una scheda ---------------------------
+   TableWrap copia l'intestazione di colonna in data-label su ogni cella. */
+@media (max-width: 639.98px) {
+  .table-stack .table-base thead {
+    display: none;
+  }
+  .table-stack .table-base,
+  .table-stack .table-base tbody,
+  .table-stack .table-base tfoot,
+  .table-stack .table-base tr,
+  .table-stack .table-base td {
+    display: block;
+    width: 100% !important;
+    max-width: none !important;
+  }
+  .table-stack .table-base {
+    border: 0;
+  }
+  .table-stack .table-base tbody,
+  .table-stack .table-base tfoot {
+    border: 0;
+  }
+  .table-stack .table-base tr {
+    margin: 0 0 0.75rem;
+    border: 1px solid var(--color-slate-200) !important;
+    border-radius: 0.75rem;
+    background: white;
+    padding: 0.375rem 0;
+  }
+  .table-stack .table-base tfoot tr {
+    background: var(--color-slate-50);
+  }
+  .table-stack .table-base td {
+    position: relative;
+    padding: 0.45rem 0.875rem 0.45rem 8.25rem !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    min-height: 2.25rem;
+  }
+  .table-stack .table-base td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0.875rem;
+    top: 0.55rem;
+    width: 7rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--color-slate-500);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .table-stack .table-base td[data-label=''] {
+    padding-left: 0.875rem !important;
+  }
+  .table-stack .table-base td:empty {
+    display: none;
   }
 }
 

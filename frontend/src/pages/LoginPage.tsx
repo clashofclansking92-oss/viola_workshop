@@ -36,11 +36,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-white px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-3">
-          <img src="/favicon.svg" alt="" className="h-12 w-12" />
-          <h1 className="text-xl font-semibold text-slate-900">Gestionale Officina</h1>
+          <img src="/landing/logo.webp" alt="Autofficina Viola" width={1000} height={437} className="h-auto w-56" />
+          <h1 className="text-xl font-semibold text-slate-900">Area riservata</h1>
         </div>
         <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-800">Accedi</h2>
@@ -49,15 +49,20 @@ export default function LoginPage() {
           )}
           <FormError message={error} />
           <FormField label="Nome utente">
-            <Input autoFocus autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input autoComplete="username" name="username" spellCheck={false} autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
           </FormField>
           <FormField label="Password">
-            <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </FormField>
           <Button type="submit" loading={busy} className="w-full">
             Accedi
           </Button>
         </form>
+        <p className="mt-6 text-center text-sm">
+          <a href="/" className="link">
+            ← Torna al sito
+          </a>
+        </p>
       </div>
     </div>
   )

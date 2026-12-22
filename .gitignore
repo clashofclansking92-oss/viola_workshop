@@ -32,3 +32,5 @@ Thumbs.db
 
 # Log
 *.log
+
+postgres_data

@@ -15,7 +15,7 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.core.database import Base, get_db  # noqa: E402
-from app.core.security import hash_password, login_limiter  # noqa: E402
+from app.core.security import hash_password, ip_login_limiter, login_limiter  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import TaskCategory, User, WorkshopSettings  # noqa: E402
 
@@ -59,6 +59,7 @@ def client(db_session):
 
     app.dependency_overrides[get_db] = override_get_db
     login_limiter._failures.clear()
+    ip_login_limiter._failures.clear()
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

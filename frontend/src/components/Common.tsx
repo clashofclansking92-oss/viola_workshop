@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { formatMoney } from '../utils/format'
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
+        <h1 className="text-xl font-semibold text-balance text-slate-900 sm:text-2xl">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-slate-500">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -89,6 +89,37 @@ export function TotalsBox({ rows }: { rows: { label: string; value: string; stro
 }
 
 /** Contenitore tabella scorrevole orizzontalmente su mobile. */
+/** Copia il testo delle intestazioni in data-label su ogni cella del corpo (vista a schede su smartphone). */
+function labelCells(root: HTMLElement) {
+  for (const table of root.querySelectorAll('table')) {
+    const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent?.trim() ?? '')
+    for (const row of table.querySelectorAll('tbody tr')) {
+      let col = 0
+      for (const cell of Array.from(row.children) as HTMLTableCellElement[]) {
+        const label = headers[col] ?? ''
+        if (cell.getAttribute('data-label') !== label) cell.setAttribute('data-label', label)
+        col += cell.colSpan || 1
+      }
+    }
+    for (const cell of table.querySelectorAll('tfoot td')) {
+      if (!cell.hasAttribute('data-label')) cell.setAttribute('data-label', '')
+    }
+  }
+}
+
 export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto">{children}</div>
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    labelCells(el)
+    const observer = new MutationObserver(() => labelCells(el))
+    observer.observe(el, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className="table-stack overflow-x-auto">
+      {children}
+    </div>
+  )
 }

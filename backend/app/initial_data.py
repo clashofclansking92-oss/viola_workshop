@@ -22,8 +22,8 @@ def main() -> int:
     settings = get_settings()
     with SessionLocal() as db:
         if db.scalar(select(User.id).where(User.username == settings.admin_username)) is None:
-            if len(settings.admin_password) < 8:
-                log.error("ADMIN_PASSWORD mancante o troppo corta (minimo 8 caratteri).")
+            if len(settings.admin_password) < 12 or settings.admin_password.startswith("cambia-questa"):
+                log.error("ADMIN_PASSWORD mancante, di esempio o troppo corta (minimo 12 caratteri).")
                 return 1
             db.add(
                 User(

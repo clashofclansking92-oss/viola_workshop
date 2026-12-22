@@ -1,19 +1,20 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
-import App from './App'
-import { AuthProvider } from './hooks/useAuth'
-import { ToastProvider } from './hooks/useToast'
+import '@fontsource-variable/inter/wght.css'
 import './index.css'
+
+// Due applicazioni separate nello stesso sito:
+//   /administrator/...  -> gestionale (protetto da login)
+//   tutto il resto      -> sito pubblico dell'officina
+const path = window.location.pathname
+const isAdmin = path === '/administrator' || path.startsWith('/administrator/')
+
+const Root = lazy(() => (isAdmin ? import('./AdminRoot') : import('./landing/LandingPage')))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </ToastProvider>
-    </BrowserRouter>
+    <Suspense fallback={null}>
+      <Root />
+    </Suspense>
   </StrictMode>,
 )

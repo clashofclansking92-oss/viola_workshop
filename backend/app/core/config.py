@@ -26,6 +26,11 @@ class Settings(BaseSettings):
 
     login_max_attempts: int = 5
     login_window_minutes: int = 15
+    login_max_attempts_per_ip: int = 20
+
+    # Documentazione interattiva delle API (/api/docs). Disattivata per default:
+    # con l'applicazione esposta su Internet non va pubblicata.
+    enable_api_docs: bool = False
 
     # Email (facoltativa): se SMTP_HOST è vuoto l'invio email è disattivato.
     smtp_host: str = ""

@@ -235,7 +235,7 @@ function PasswordCard() {
     e.preventDefault()
     const errs: FieldErrors = {}
     if (!current) errs.current_password = 'Inserisci la password attuale.'
-    if (next.length < 8) errs.new_password = 'La nuova password deve avere almeno 8 caratteri.'
+    if (next.length < 12) errs.new_password = 'La nuova password deve avere almeno 12 caratteri.'
     else if (next === current) errs.new_password = 'La nuova password deve essere diversa da quella attuale.'
     if (confirm !== next) errs.confirm = 'Le password non coincidono.'
     setErrors(errs)
@@ -265,7 +265,7 @@ function PasswordCard() {
         <FormField label="Password attuale" error={errors.current_password}>
           <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} invalid={!!errors.current_password} />
         </FormField>
-        <FormField label="Nuova password" error={errors.new_password} hint="Almeno 8 caratteri.">
+        <FormField label="Nuova password" error={errors.new_password} hint="Almeno 12 caratteri. Le altre sessioni aperte verranno chiuse.">
           <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} invalid={!!errors.new_password} />
         </FormField>
         <FormField label="Conferma nuova password" error={errors.confirm}>
