@@ -1,0 +1,43 @@
+name: Segnala un problema
+description: Qualcosa non funziona come previsto
+labels: [bug]
+body:
+  - type: textarea
+    id: descrizione
+    attributes:
+      label: Cosa è successo?
+      description: Descrivi il problema e cosa ti aspettavi.
+    validations:
+      required: true
+  - type: textarea
+    id: passi
+    attributes:
+      label: Passi per riprodurlo
+      placeholder: |
+        1. Vai su "Interventi"
+        2. Clicca su "Nuovo intervento"
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: sezione
+    attributes:
+      label: Sezione
+      options:
+        - Sito pubblico
+        - Dashboard
+        - Clienti
+        - Veicoli
+        - Appuntamenti
+        - Interventi
+        - Preventivi
+        - Promemoria
+        - Report
+        - Impostazioni
+        - Installazione / Docker / Backup
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (facoltativo)
+      description: Output di `docker compose logs backend`. Togli eventuali dati personali.
+      render: shell

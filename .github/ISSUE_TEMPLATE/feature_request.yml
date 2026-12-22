@@ -1,0 +1,16 @@
+name: Proponi una funzione
+description: Un'idea per migliorare il gestionale o il sito
+labels: [enhancement]
+body:
+  - type: textarea
+    id: esigenza
+    attributes:
+      label: Quale esigenza dell'officina risolve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Come dovrebbe funzionare?
+    validations:
+      required: true

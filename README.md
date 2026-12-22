@@ -1,5 +1,21 @@
 # Autofficina Viola - Sito e Gestionale Officina
 
+[![CI](https://github.com/clashofclansking92-oss/viola_workshop/actions/workflows/ci.yml/badge.svg)](https://github.com/clashofclansking92-oss/viola_workshop/actions/workflows/ci.yml)
+[![Licenza: MIT](https://img.shields.io/badge/licenza-MIT-green.svg)](LICENSE)
+[![Ultimo commit](https://img.shields.io/github/last-commit/clashofclansking92-oss/viola_workshop)](https://github.com/clashofclansking92-oss/viola_workshop/commits/main)
+[![Stelle](https://img.shields.io/github/stars/clashofclansking92-oss/viola_workshop?style=flat)](https://github.com/clashofclansking92-oss/viola_workshop/stargazers)
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
+![Lingua: italiano](https://img.shields.io/badge/lingua-italiano-009246)
+
+> **Avvio rapido:** `docker compose up -d --build` e apri `http://localhost:8080` nel browser (porta impostabile con `APP_PORT` nel file `.env`).
+
 Questo progetto contiene due parti, servite dallo stesso indirizzo:
 
 | Indirizzo | Cosa contiene | Chi lo vede |
@@ -29,6 +45,7 @@ smartphone. Il sito può essere pubblicato su Internet in modo sicuro con **Clou
 12. [Sicurezza](#12-sicurezza)
 13. [Risoluzione dei problemi](#13-risoluzione-dei-problemi)
 14. [Sezione tecnica](#14-sezione-tecnica)
+15. [Licenza](#15-licenza)
 
 ---
 
@@ -591,3 +608,13 @@ reindirizzamento dell'output binario, che in Windows PowerShell 5.1 corromperebb
 `pg_restore --clean --if-exists --no-owner` e riavvia il backend. Gli script possono essere
 lanciati da qualunque cartella e leggono `POSTGRES_USER` / `POSTGRES_DB` dal file `.env`
 (predefinito `officina`).
+
+---
+
+## 15. Licenza
+
+Distribuito con licenza **MIT**: è possibile usare, copiare, modificare e distribuire il
+software liberamente, anche per scopi commerciali, mantenendo l'avviso di copyright.
+Il testo completo è nel file [LICENSE](LICENSE).
+
+Le segnalazioni di sicurezza vanno inviate in privato: vedi [SECURITY.md](.github/SECURITY.md).
