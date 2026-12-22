@@ -240,9 +240,10 @@ function DayView({ items, onSelect, onSlot }: { items: AppointmentOut[]; onSelec
     <div className="p-4">
       {items.length === 0 && <p className="mb-3 text-sm text-slate-500">Nessun appuntamento in questa giornata. Clicca su un orario per crearne uno.</p>}
       <div className="relative flex">
-        <div className="w-14 shrink-0">
+        {/* Spostamento unico di mezza riga di testo: le etichette restano allineate alle linee orarie. */}
+        <div className="-mt-2 w-14 shrink-0">
           {hours.map((h) => (
-            <div key={h} style={{ height: HOUR_PX }} className="-mt-2 pr-2 text-right text-xs text-slate-400">
+            <div key={h} style={{ height: HOUR_PX }} className="pr-2 text-right text-xs text-slate-400">
               {String(h).padStart(2, '0')}:00
             </div>
           ))}

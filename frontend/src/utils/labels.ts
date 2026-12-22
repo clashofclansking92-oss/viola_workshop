@@ -7,6 +7,9 @@ import type {
   EstimateStatus,
   ReminderStatus,
   TaskStatus,
+  TireRemovedAction,
+  TireSeason,
+  TireStatus,
   WorkOrderStatus,
 } from '../types'
 
@@ -70,3 +73,22 @@ export function options<K extends string>(map: Record<K, StatusDef>): { value: K
 }
 
 export const FUEL_TYPES = ['Benzina', 'Diesel', 'GPL', 'Metano', 'Ibrida', 'Elettrica', 'Altro']
+
+export const TIRE_SEASON: Record<TireSeason, StatusDef> = {
+  estive: { label: 'Estive', color: 'amber' },
+  invernali: { label: 'Invernali', color: 'blue' },
+}
+
+export const TIRE_STATUS: Record<TireStatus, StatusDef> = {
+  montato: { label: 'Montate', color: 'green' },
+  in_deposito: { label: 'In deposito', color: 'purple' },
+  riconsegnato: { label: 'Riconsegnate', color: 'slate' },
+  smaltito: { label: 'Smaltite', color: 'red' },
+}
+
+/** Destinazione delle gomme smontate durante un cambio. */
+export const TIRE_REMOVED_ACTION: Record<TireRemovedAction, string> = {
+  in_deposito: 'Tenute in deposito',
+  riconsegnato: 'Riconsegnate al cliente',
+  smaltito: 'Smaltite',
+}

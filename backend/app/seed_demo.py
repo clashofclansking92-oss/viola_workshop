@@ -1,4 +1,4 @@
-"""Dati dimostrativi (clienti, veicoli, appuntamenti, schede di lavoro, preventivi, promemoria).
+"""Dati dimostrativi (clienti, veicoli, appuntamenti, schede di lavoro, preventivi, promemoria, gomme).
 
 Tutti i dati sono inventati. Le date sono calcolate rispetto a oggi, così il calendario
 e i promemoria risultano sempre "vivi".
@@ -21,6 +21,8 @@ from app.models import (
     EstimateItem,
     MaintenanceHistory,
     MaintenanceReminder,
+    TireChange,
+    TireSet,
     Vehicle,
     WorkOrder,
     WorkOrderOtherCost,
@@ -220,6 +222,72 @@ def seed(db) -> None:
                                    next_date=today + dt.timedelta(days=next_in), next_mileage=next_km,
                                    interval_months=months, interval_km=km))
 
+    seed_tires(db, vehicles, today)
+
+
+# Treni di gomme: veicolo, marca/modello/codice estive, marca/modello/codice invernali,
+# cerchi, posizione in deposito. None = nessun treno di quella stagione.
+TIRES = [
+    (0, ("Michelin", "Energy Saver+", "175/65 R14 82T"), ("Michelin", "Alpin A4", "175/65 R14 82T"), False, "A1"),
+    (1, ("Continental", "PremiumContact 6", "225/45 R17 91W"), ("Continental", "WinterContact TS 870", "205/55 R16 91H"), True, "A2"),
+    (4, ("Bridgestone", "Turanza T005", "185/65 R15 88H"), ("Bridgestone", "Blizzak LM005", "185/65 R15 88T"), False, "B1"),
+    (5, ("Pirelli", "Cinturato P7", "225/50 R17 94W"), ("Pirelli", "Sottozero 3", "225/50 R17 94H"), True, "B2"),
+    (7, ("Goodyear", "EfficientGrip 2 SUV", "215/60 R17 96H"), ("Goodyear", "UltraGrip Performance+ SUV", "215/60 R17 96H"), False, "C1"),
+    (8, ("Michelin", "Primacy 4+", "195/55 R16 87H"), ("Nokian", "Snowproof 1", "195/55 R16 87H"), False, "C2"),
+    # Furgone: solo gomme estive, il cliente non fa il cambio stagionale.
+    (2, ("Michelin", "Agilis 3", "215/65 R16C 109/107T"), None, False, ""),
+]
+
+
+def seed_tires(db, vehicles, today: dt.date) -> None:
+    """Gomme della stagione in corso montate, quelle dell'altra stagione in deposito,
+    con lo storico degli ultimi due cambi."""
+    winter_now = today.month >= 11 or today.month <= 4
+    # Ultimo cambio: inizio novembre (verso invernali) o metà aprile (verso estive).
+    if winter_now:
+        last_change = dt.date(today.year if today.month >= 11 else today.year - 1, 11, 5)
+    else:
+        last_change = dt.date(today.year, 4, 15)
+    if last_change > today:
+        last_change = today - dt.timedelta(days=7)
+    previous_change = last_change - dt.timedelta(days=200)
+
+    for i, (vi, summer, winter, rims, shelf) in enumerate(TIRES):
+        v = vehicles[vi]
+        sets = {}
+        for season, spec in (("estive", summer), ("invernali", winter)):
+            if spec is None:
+                continue
+            brand, model, code = spec
+            mounted = (season == "invernali") == winter_now or winter is None
+            sets[season] = TireSet(
+                vehicle_id=v.id, season=season, brand=brand, model=model, code=code,
+                dot=f"{12 + i * 5:02d}{21 + i % 3}", quantity=4, with_rims=rims,
+                tread_depth_mm=D("6.5") if mounted else D("4.8"),
+                status="montato" if mounted else "in_deposito",
+                storage_location="" if mounted else f"Scaffale {shelf}",
+                stored_since=None if mounted else last_change,
+            )
+            db.add(sets[season])
+        db.flush()
+        if len(sets) < 2:
+            continue
+        current, other = (sets["invernali"], sets["estive"]) if winter_now else (sets["estive"], sets["invernali"])
+        km_last = max(v.mileage - 1500, 0)
+        db.add(TireChange(vehicle_id=v.id, change_date=previous_change, mileage=max(km_last - 9000, 0),
+                          mounted_set_id=other.id, removed_set_id=current.id,
+                          removed_action="in_deposito"))
+        db.add(TireChange(vehicle_id=v.id, change_date=last_change, mileage=km_last,
+                          mounted_set_id=current.id, removed_set_id=other.id,
+                          removed_action="in_deposito"))
+
+    # Gomme vecchie riconsegnate al cliente al momento dell'acquisto di quelle nuove.
+    db.add(TireSet(vehicle_id=vehicles[6].id, season="estive", brand="Hankook", model="Kinergy Eco 2",
+                   code="185/60 R15 84H", quantity=4, status="riconsegnato",
+                   notes="Usurate, riconsegnate al cliente."))
+    db.add(TireSet(vehicle_id=vehicles[6].id, season="estive", brand="Kleber", model="Dynaxer HP4",
+                   code="185/60 R15 84H", quantity=4, status="montato", tread_depth_mm=D("7.5")))
+
 
 def main() -> int:
     force = "--force" in sys.argv
@@ -230,7 +298,7 @@ def main() -> int:
         seed(db)
         db.commit()
     print("Dati dimostrativi inseriti: 8 clienti, 10 veicoli, appuntamenti, preventivi, "
-          "schede di lavoro e promemoria.")
+          "schede di lavoro, promemoria e gomme.")
     return 0
 
 

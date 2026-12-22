@@ -40,6 +40,14 @@ EstimateItemType = Literal["manodopera", "ricambio", "altro"]
 ReminderStatus = Literal["attivo", "completato"]
 ReminderDueStatus = Literal["scaduta", "in_scadenza", "programmata", "completata"]
 
+TireSeason = Literal["estive", "invernali"]
+TIRE_SEASON_LABELS = {"estive": "estive", "invernali": "invernali"}
+
+# montato = sul veicolo; in_deposito = custodito in officina;
+# riconsegnato = restituito al cliente; smaltito = eliminato.
+TireStatus = Literal["montato", "in_deposito", "riconsegnato", "smaltito"]
+TireRemovedAction = Literal["in_deposito", "riconsegnato", "smaltito"]
+
 MAINTENANCE_TYPES = [
     "Cambio olio",
     "Tagliando",

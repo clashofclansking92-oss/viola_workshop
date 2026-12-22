@@ -171,9 +171,40 @@ ReminderCompleteIn { performed_date*, mileage?, notes, next_date?, next_mileage?
 | DELETE | /api/reminders/{id} | | 204 |
 | POST | /api/reminders/{id}/complete | ReminderCompleteIn | `{completed: ReminderOut, next: ReminderOut \| null}` |
 
+## Gomme (treni di pneumatici, deposito e cambi stagionali)
+
+Stagione (`season`): `estive`, `invernali`. Stato (`status`): `montato` (sul veicolo),
+`in_deposito` (custodito in officina), `riconsegnato` (restituito al cliente), `smaltito`.
+Al massimo un treno `montato` per veicolo (indice univoco parziale): altrimenti 409.
+
+```
+TireSetData { season*, brand*, model, code* (misura, es. "205/55 R16 91H", salvata in maiuscolo),
+              dot, quantity (1-10, default 4), with_rims, tread_depth_mm?, notes }
+TireSetIn   { vehicle_id*, ...TireSetData, status (default "montato"), storage_location, stored_since? }
+              // storage_location e stored_since vengono azzerati se status != in_deposito
+TireSetOut  { id, ...TireSetIn, vehicle: VehicleRef, customer: CustomerRef }
+TireChangeIn { vehicle_id*, change_date*, mileage?, mounted_set_id? | new_set?: TireSetData,
+               removed_action?: in_deposito|riconsegnato|smaltito, storage_location, notes }
+              // esattamente uno tra mounted_set_id e new_set; removed_action obbligatorio se il
+              // veicolo ha un treno montato; mileage aggiorna i km del veicolo se maggiore
+TireChangeOut { id, vehicle_id, change_date, mileage, removed_action, notes,
+                mounted_set: TireSetSummary?, removed_set: TireSetSummary?, vehicle, customer }
+```
+
+| GET | /api/tires/sets?vehicle_id=&status=&season=&q= | | TireSetOut[] (`q`: targa, cliente, marca, codice, posizione) |
+|---|---|---|---|
+| POST | /api/tires/sets | TireSetIn | TireSetOut (201); 409 se esiste già un treno montato |
+| GET | /api/tires/sets/{id} | | TireSetOut |
+| PUT | /api/tires/sets/{id} | TireSetIn | TireSetOut |
+| DELETE | /api/tires/sets/{id} | | 204 (lo storico dei cambi resta) |
+| GET | /api/tires/changes?vehicle_id= | | TireChangeOut[] (più recenti prima) |
+| POST | /api/tires/changes | TireChangeIn | TireChangeOut (201): smonta il treno attuale, monta quello indicato |
+
+Un veicolo con gomme `in_deposito` non può essere eliminato (409).
+
 ## Notifiche al cliente (email / WhatsApp)
 
-`kind` ∈ `reminder`, `estimate`, `work_order`, `appointment`.
+`kind` ∈ `reminder`, `estimate`, `work_order`, `appointment`, `tire_set` (gomme in deposito: invito al cambio stagionale).
 
 ```
 MessageOut { subject, text, email, phone, whatsapp_phone, whatsapp_url, email_enabled, attachment }

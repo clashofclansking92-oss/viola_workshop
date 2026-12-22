@@ -1,6 +1,7 @@
 """PDF stampabili: riepilogo intervento e preventivo per il cliente (ReportLab)."""
 
 import io
+from pathlib import Path
 from decimal import Decimal
 from xml.sax.saxutils import escape
 
@@ -9,15 +10,22 @@ from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.models import Estimate, WorkOrder, WorkshopSettings
 from app.models.enums import ESTIMATE_STATUS_LABELS, WORK_ORDER_STATUS_LABELS
 from app.services.costs import Totals, estimate_totals, line_total, work_order_totals
 
-ACCENT = colors.HexColor("#1e3a5f")
-LIGHT = colors.HexColor("#eef2f7")
-GRID = colors.HexColor("#c8d1dc")
+# Colori del marchio Autofficina Viola (viola del logo).
+ACCENT = colors.HexColor("#693c7c")
+LIGHT = colors.HexColor("#f4eef7")
+GRID = colors.HexColor("#d9cbe1")
+
+BRAND_NAME = "Autofficina Viola"
+# Contatti usati se non compilati in Impostazioni.
+BRAND_CONTACTS = ("Via Nazionale, 144 - 25052 Piancogno (BS)", "Tel. 331 349 5932", "autofficinaviola@gmail.com")
+LOGO_PATH = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+LOGO_RATIO = 437 / 1000  # altezza / larghezza del file del logo
 
 _styles = getSampleStyleSheet()
 BODY = ParagraphStyle("body", parent=_styles["Normal"], fontName="Helvetica", fontSize=9, leading=12)
@@ -48,20 +56,39 @@ def _date(value) -> str:
     return value.strftime("%d/%m/%Y") if value else "-"
 
 
-def _header(ws: WorkshopSettings, title: str, subtitle: str) -> list:
+def _logo(width_mm: float) -> Image | None:
+    if not LOGO_PATH.is_file():
+        return None
+    return Image(str(LOGO_PATH), width=width_mm * mm, height=width_mm * LOGO_RATIO * mm)
+
+
+def _header(ws: WorkshopSettings, title: str, subtitle: str, branded: bool = False) -> list:
     contacts = " · ".join(
         p for p in (ws.address, f"Tel. {ws.phone}" if ws.phone else "", ws.email,
                     f"P.IVA {ws.vat_number}" if ws.vat_number else "") if p
     )  # fmt: skip
-    left = [_p(ws.workshop_name, H1), _p(contacts, SMALL)]
     right = [_p(title, ParagraphStyle("t", parent=H2, alignment=TA_RIGHT, spaceBefore=0)),
              _p(subtitle, ParagraphStyle("s", parent=SMALL, alignment=TA_RIGHT))]  # fmt: skip
-    table = Table([[left, right]], colWidths=[110 * mm, 70 * mm])
+
+    logo = _logo(48) if branded else None
+    if logo is not None:
+        # Intestazione con marchio: logo + "Autofficina Viola" + contatti.
+        address = ws.address or BRAND_CONTACTS[0]
+        reach = " · ".join(p for p in (f"Tel. {ws.phone}" if ws.phone else "", ws.email) if p) \
+            or " · ".join(BRAND_CONTACTS[1:])
+        lines = [address, reach] + ([f"P.IVA {ws.vat_number}"] if ws.vat_number else [])
+        brand = [_p(BRAND_NAME, H1), _p("\n".join(lines), SMALL)]
+        table = Table([[logo, brand, right]], colWidths=[52 * mm, 70 * mm, 58 * mm])
+        valign = "MIDDLE"
+    else:
+        table = Table([[[_p(ws.workshop_name, H1), _p(contacts, SMALL)], right]], colWidths=[110 * mm, 70 * mm])
+        valign = "TOP"
     table.setStyle(
         TableStyle(
             [
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("VALIGN", (0, 0), (-1, -1), valign),
                 ("LINEBELOW", (0, 0), (-1, 0), 1.2, ACCENT),
+                ("LEFTPADDING", (0, 0), (0, 0), 0),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
             ]
         )
@@ -259,7 +286,7 @@ def estimate_pdf(e: Estimate, ws: WorkshopSettings) -> bytes:
     subtitle = f"Data: {_date(e.issue_date)}"
     if e.valid_until:
         subtitle += f" · Valido fino al: {_date(e.valid_until)}"
-    story = _header(ws, f"Preventivo n. {e.number}", f"{subtitle} · {status}")
+    story = _header(ws, f"Preventivo n. {e.number}", f"{subtitle} · {status}", branded=True)
     story.append(_parties(e.customer, e.vehicle, []))
     story += _text_section("Descrizione dei lavori", e.description)
 

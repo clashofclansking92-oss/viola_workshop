@@ -39,7 +39,10 @@ export default function LoginPage() {
     <div className="flex min-h-dvh items-center justify-center bg-white px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-3">
-          <img src="/landing/logo.webp" alt="Autofficina Viola" width={1000} height={437} className="h-auto w-56" />
+          {/* Il logo ha lo sfondo bianco: resta su un riquadro bianco anche con il tema scuro. */}
+          <div className="rounded-xl bg-[#fff] p-3">
+            <img src="/landing/logo.webp" alt="Autofficina Viola" width={1000} height={437} className="h-auto w-56" />
+          </div>
           <h1 className="text-xl font-semibold text-slate-900">Area riservata</h1>
         </div>
         <form onSubmit={submit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

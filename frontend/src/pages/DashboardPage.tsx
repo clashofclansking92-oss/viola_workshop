@@ -1,98 +1,197 @@
+// Dashboard essenziale: su cosa si sta lavorando e il prossimo appuntamento.
+
 import { Link } from 'react-router-dom'
-import { Card, ErrorBox, Loading, Money, PageHeader } from '../components/Common'
 import { LinkButton } from '../components/Button'
-import { AppointmentTable, EstimateTable, ReminderTable, WorkOrderTable } from '../components/Tables'
+import { ErrorBox, Loading } from '../components/Common'
+import { StatusBadge } from '../components/StatusBadge'
 import { useData } from '../hooks/useData'
 import { dashboardService } from '../services/reports'
-import { MONTHS, WEEKDAYS } from '../utils/format'
-import type { ReactNode } from 'react'
+import type { AppointmentOut, WorkOrderListItem } from '../types'
+import { addDays, todayIso } from '../utils/dates'
+import { formatDate, formatTime, MONTHS, WEEKDAYS, WEEKDAYS_SHORT } from '../utils/format'
 
-function StatCard({ label, value, to, tone = 'slate' }: { label: string; value: ReactNode; to?: string; tone?: 'slate' | 'blue' | 'amber' | 'green' | 'purple' }) {
-  const tones = {
-    slate: 'border-l-slate-400',
-    blue: 'border-l-blue-600',
-    amber: 'border-l-amber-500',
-    green: 'border-l-green-600',
-    purple: 'border-l-purple-500',
-  }
-  const body = (
-    <div className={`rounded-xl border border-l-4 border-slate-200 bg-white px-4 py-4 shadow-xs ${tones[tone]} ${to ? 'hover:bg-slate-50' : ''}`}>
-      <div className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</div>
-      <div className="mt-1 text-2xl font-semibold text-slate-900">{value}</div>
+// Prima i lavori in corso, poi quelli in attesa, infine quelli appena aperti.
+const STATUS_ORDER: Record<string, number> = {
+  in_lavorazione: 0,
+  attesa_ricambi: 1,
+  attesa_autorizzazione: 2,
+  aperto: 3,
+}
+
+function dayLabel(iso: string, short = false): string {
+  const today = todayIso()
+  if (iso === today) return 'Oggi'
+  if (iso === addDays(today, 1)) return 'Domani'
+  const d = new Date(`${iso}T00:00:00`)
+  const wd = (d.getDay() + 6) % 7
+  const month = MONTHS[d.getMonth()].toLowerCase()
+  return short ? `${WEEKDAYS_SHORT[wd]} ${d.getDate()} ${month.slice(0, 3)}` : `${WEEKDAYS[wd]} ${d.getDate()} ${month}`
+}
+
+function isNow(a: AppointmentOut): boolean {
+  if (a.date !== todayIso()) return false
+  const now = new Date()
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+  return toMin(a.start_time) <= minutes && minutes < toMin(a.end_time)
+}
+
+function SectionTitle({ children, count, to, linkLabel }: { children: string; count?: number; to: string; linkLabel: string }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <h2 className="text-lg font-semibold text-slate-900">
+        {children}
+        {count !== undefined && <span className="ml-2 text-base font-normal text-slate-500 tabular-nums">{count}</span>}
+      </h2>
+      <Link to={to} className="link text-sm whitespace-nowrap">
+        {linkLabel}
+      </Link>
     </div>
   )
-  return to ? <Link to={to}>{body}</Link> : body
+}
+
+function NextAppointment({ items }: { items: AppointmentOut[] }) {
+  if (!items.length) {
+    return (
+      <div className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center">
+        <p className="text-sm text-slate-500">Nessun appuntamento in programma.</p>
+        <LinkButton to="/appuntamenti?nuovo=1" className="mt-3">
+          Nuovo appuntamento
+        </LinkButton>
+      </div>
+    )
+  }
+  const [next, ...rest] = items
+  const now = isNow(next)
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <Link to={`/appuntamenti?data=${next.date}&id=${next.id}`} className="block border-l-4 border-blue-600 px-5 py-5 hover:bg-slate-50">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-blue-700">
+          {now ? (
+            <span className="rounded-full bg-blue-700 px-2 py-0.5 text-xs font-semibold text-white">In corso</span>
+          ) : (
+            <span>{dayLabel(next.date)}</span>
+          )}
+          <span className="tabular-nums">
+            {formatTime(next.start_time)}–{formatTime(next.end_time)}
+          </span>
+        </div>
+        <div className="mt-2 text-xl font-semibold text-slate-900">{next.customer.display_name}</div>
+        <div className="mt-0.5 text-sm text-slate-600">
+          <span className="font-mono font-medium text-slate-800">{next.vehicle.plate}</span> · {next.vehicle.description}
+        </div>
+        {next.description && <p className="mt-3 line-clamp-2 text-sm text-slate-700">{next.description}</p>}
+        {next.technician && <p className="mt-2 text-xs text-slate-500">Tecnico: {next.technician}</p>}
+      </Link>
+      {next.customer.phone && (
+        <div className="border-t border-slate-100 px-5 py-2.5 text-sm">
+          <a href={`tel:${next.customer.phone}`} className="link">
+            Chiama {next.customer.phone}
+          </a>
+        </div>
+      )}
+      {rest.length > 0 && (
+        <ul className="divide-y divide-slate-100 border-t border-slate-200 bg-slate-50/60">
+          {rest.map((a) => (
+            <li key={a.id}>
+              <Link to={`/appuntamenti?data=${a.date}&id=${a.id}`} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-slate-100">
+                <span className="w-32 shrink-0 whitespace-nowrap text-slate-500">
+                  {dayLabel(a.date, true)} · <span className="tabular-nums">{formatTime(a.start_time)}</span>
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium text-slate-800">{a.customer.display_name}</span>
+                  <span className="text-slate-500"> · {a.vehicle.plate}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function JobCard({ wo }: { wo: WorkOrderListItem }) {
+  const late = !!wo.expected_completion_date && wo.expected_completion_date < todayIso()
+  return (
+    <li>
+      <Link
+        to={`/interventi/${wo.id}`}
+        className={`flex h-full flex-col rounded-xl border bg-white px-4 py-3.5 shadow-xs hover:border-blue-300 hover:bg-slate-50 ${wo.status === 'in_lavorazione' ? 'border-blue-200' : 'border-slate-200'}`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="font-mono text-base font-semibold text-slate-900">{wo.vehicle.plate}</div>
+          <StatusBadge kind="work_order" status={wo.status} />
+        </div>
+        <div className="truncate text-sm text-slate-600">{wo.vehicle.description}</div>
+        {wo.complaint && <p className="mt-2 line-clamp-2 text-sm text-slate-700">{wo.complaint}</p>}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-3 text-xs text-slate-500">
+          <span className="truncate">{wo.customer.display_name}</span>
+          {wo.expected_completion_date && (
+            <span className={late ? 'font-semibold text-red-600' : ''}>
+              {late ? 'In ritardo · ' : 'Consegna '}
+              {formatDate(wo.expected_completion_date)}
+            </span>
+          )}
+        </div>
+      </Link>
+    </li>
+  )
 }
 
 export default function DashboardPage() {
   const { data, loading, error, reload } = useData(() => dashboardService.get(), [])
   const now = new Date()
-  const dayIdx = (now.getDay() + 6) % 7
-  const subtitle = `${WEEKDAYS[dayIdx]} ${now.getDate()} ${MONTHS[now.getMonth()].toLowerCase()} ${now.getFullYear()}`
+  const today = `${WEEKDAYS[(now.getDay() + 6) % 7]} ${now.getDate()} ${MONTHS[now.getMonth()].toLowerCase()}`
+
+  const jobs = data
+    ? [...data.in_progress, ...data.to_complete].sort(
+        (a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || a.entry_date.localeCompare(b.entry_date),
+      )
+    : []
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        subtitle={subtitle}
-        actions={
-          <>
-            <LinkButton to="/appuntamenti?nuovo=1">Nuovo appuntamento</LinkButton>
-            <LinkButton to="/interventi/nuovo" variant="primary">
-              Nuovo intervento
-            </LinkButton>
-          </>
-        }
-      />
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-slate-500">{today}</p>
+          <h1 className="text-2xl font-semibold text-slate-900">Buon lavoro</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <LinkButton to="/appuntamenti?nuovo=1">Nuovo appuntamento</LinkButton>
+          <LinkButton to="/interventi/nuovo" variant="primary">
+            Nuovo intervento
+          </LinkButton>
+        </div>
+      </div>
+
       {loading && !data && <Loading />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-            <StatCard label="Appuntamenti oggi" value={data.today_appointments.length} to="/appuntamenti" tone="blue" />
-            <StatCard label="Veicoli in officina" value={data.vehicles_in_shop_count} to="/interventi" tone="slate" />
-            <StatCard label="Lavori in corso" value={data.in_progress.length} to="/interventi?stato=in_lavorazione" tone="blue" />
-            <StatCard label="Lavori da completare" value={data.to_complete.length} to="/interventi?stato=aperto,attesa_ricambi,attesa_autorizzazione" tone="amber" />
-            <StatCard label="Preventivi in attesa" value={data.pending_estimates.length} to="/preventivi?stato=in_attesa" tone="purple" />
-            <StatCard label="Completati nel mese" value={data.completed_month_count} to="/report" tone="green" />
-          </div>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <section className="min-w-0 lg:order-2">
+            <SectionTitle to="/appuntamenti" linkLabel="Calendario">
+              Prossimo appuntamento
+            </SectionTitle>
+            <NextAppointment items={data.upcoming_appointments} />
+          </section>
 
-          <div className="grid gap-6 xl:grid-cols-3">
-            <Card title="Incassi del mese" className="xl:col-span-1">
-              <div className="text-3xl font-semibold text-green-700">
-                <Money value={data.revenue_month} />
+          <section className="min-w-0 lg:order-1">
+            <SectionTitle count={jobs.length} to="/interventi" linkLabel="Tutti gli interventi">
+              Su cosa sto lavorando
+            </SectionTitle>
+            {jobs.length ? (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {jobs.map((wo) => (
+                  <JobCard key={wo.id} wo={wo} />
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-sm text-slate-500">
+                Nessun lavoro aperto in officina.
               </div>
-              <p className="mt-1 text-xs text-slate-500">Totale IVA inclusa degli interventi pagati nel mese corrente.</p>
-              <Link to="/report" className="link mt-3 inline-block text-sm">
-                Vai ai report
-              </Link>
-            </Card>
-            <Card title="Appuntamenti di oggi" className="xl:col-span-2" padded={false} actions={<Link to="/appuntamenti" className="link text-sm">Calendario</Link>}>
-              <AppointmentTable items={data.today_appointments} showDate={false} empty="Nessun appuntamento per oggi." />
-            </Card>
-          </div>
-
-          <Card title="Prossime manutenzioni" padded={false} actions={<Link to="/promemoria" className="link text-sm">Tutti i promemoria</Link>}>
-            <ReminderTable items={data.upcoming_maintenance} empty="Nessuna manutenzione in programma." />
-          </Card>
-
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Card title="Lavori in corso" padded={false}>
-              <WorkOrderTable items={data.in_progress} empty="Nessun lavoro in corso." />
-            </Card>
-            <Card title="Lavori da completare" padded={false}>
-              <WorkOrderTable items={data.to_complete} empty="Nessun lavoro da completare." />
-            </Card>
-          </div>
-
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Card title="Preventivi in attesa di approvazione" padded={false}>
-              <EstimateTable items={data.pending_estimates} empty="Nessun preventivo in attesa." />
-            </Card>
-            <Card title="Interventi completati di recente" padded={false}>
-              <WorkOrderTable items={data.recent_completed} empty="Nessun intervento completato." />
-            </Card>
-          </div>
+            )}
+          </section>
         </div>
       )}
     </>

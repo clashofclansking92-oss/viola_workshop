@@ -37,6 +37,21 @@ def dashboard(db: DbSession) -> dict:
         .where(Appointment.date == today, Appointment.status != "annullato")
         .order_by(Appointment.start_time)
     )
+    # Prossimi appuntamenti: quelli di oggi non ancora finiti e quelli dei giorni seguenti.
+    now = dt.datetime.now()
+    upcoming = []
+    for a in db.scalars(
+        select(Appointment)
+        .options(*APPOINTMENT_LOAD)
+        .where(Appointment.date >= today, Appointment.status.not_in(("annullato", "completato")))
+        .order_by(Appointment.date, Appointment.start_time)
+        .limit(30)
+    ):
+        end = dt.datetime.combine(a.date, a.start_time) + dt.timedelta(minutes=a.duration_minutes)
+        if end > now:
+            upcoming.append(appointment_out(a))
+        if len(upcoming) == 4:
+            break
     pending = db.scalars(
         select(Estimate)
         .options(*ESTIMATE_LOAD)
@@ -62,6 +77,7 @@ def dashboard(db: DbSession) -> dict:
 
     return {
         "today_appointments": [appointment_out(a) for a in appointments],
+        "upcoming_appointments": upcoming,
         "vehicles_in_shop_count": db.scalar(
             select(func.count()).select_from(WorkOrder).where(WorkOrder.status != "consegnato")
         ),

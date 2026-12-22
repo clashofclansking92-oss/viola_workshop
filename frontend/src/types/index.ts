@@ -182,6 +182,7 @@ export interface WorkOrderListItem {
   paid_date: string | null
   status: WorkOrderStatus
   total: Decimal
+  complaint: string | null
 }
 
 export type TaskStatus = 'da_fare' | 'in_corso' | 'completata'
@@ -337,7 +338,7 @@ export interface ReminderCompleteOut {
 }
 
 // ---- Notifiche ----
-export type NotificationKind = 'reminder' | 'estimate' | 'work_order' | 'appointment'
+export type NotificationKind = 'reminder' | 'estimate' | 'work_order' | 'appointment' | 'tire_set'
 
 export interface MessageOut {
   subject: string
@@ -374,6 +375,7 @@ export interface Category {
 // ---- Dashboard ----
 export interface DashboardData {
   today_appointments: AppointmentOut[]
+  upcoming_appointments: AppointmentOut[]
   vehicles_in_shop_count: number
   in_progress: WorkOrderListItem[]
   to_complete: WorkOrderListItem[]
@@ -418,4 +420,67 @@ export interface MonthlyReport {
 export interface OutstandingEstimatesReport {
   items: EstimateListItem[]
   total_amount: Decimal
+}
+
+// ---- Gomme ----
+
+export type TireSeason = 'estive' | 'invernali'
+export type TireStatus = 'montato' | 'in_deposito' | 'riconsegnato' | 'smaltito'
+export type TireRemovedAction = 'in_deposito' | 'riconsegnato' | 'smaltito'
+
+export interface TireSetData {
+  season: TireSeason
+  brand: string
+  model: string
+  code: string
+  dot: string
+  quantity: number
+  with_rims: boolean
+  tread_depth_mm: string | null
+  notes: string
+}
+
+export interface TireSetIn extends TireSetData {
+  vehicle_id: number
+  status: TireStatus
+  storage_location: string
+  stored_since: string | null
+}
+
+export interface TireSetOut extends TireSetIn {
+  id: number
+  vehicle: VehicleRef
+  customer: CustomerRef
+}
+
+export interface TireChangeIn {
+  vehicle_id: number
+  change_date: string
+  mileage: number | null
+  mounted_set_id: number | null
+  new_set: TireSetData | null
+  removed_action: TireRemovedAction | null
+  storage_location: string
+  notes: string
+}
+
+export interface TireSetSummary {
+  id: number
+  season: TireSeason
+  brand: string
+  model: string
+  code: string
+}
+
+export interface TireChangeOut {
+  id: number
+  vehicle_id: number
+  change_date: string
+  mileage: number | null
+  removed_action: TireRemovedAction | null
+  notes: string
+  mounted_set: TireSetSummary | null
+  removed_set: TireSetSummary | null
+  vehicle: VehicleRef
+  customer: CustomerRef
 }

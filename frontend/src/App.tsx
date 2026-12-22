@@ -16,6 +16,7 @@ import WorkOrderDetailPage from './pages/workOrders/WorkOrderDetailPage'
 import EstimatesPage from './pages/estimates/EstimatesPage'
 import EstimateEditorPage from './pages/estimates/EstimateEditorPage'
 import RemindersPage from './pages/reminders/RemindersPage'
+import TiresPage from './pages/tires/TiresPage'
 import ReportsPage from './pages/ReportsPage'
 import SettingsPage from './pages/SettingsPage'
 
@@ -66,6 +67,7 @@ export default function App() {
         <Route path="preventivi/nuovo" element={<EstimateEditorPage />} />
         <Route path="preventivi/:id" element={<EstimateEditorPage />} />
         <Route path="promemoria" element={<RemindersPage />} />
+        <Route path="gomme" element={<TiresPage />} />
         <Route path="report" element={<ReportsPage />} />
         <Route path="impostazioni" element={<SettingsPage />} />
         <Route path="*" element={<NotFound />} />

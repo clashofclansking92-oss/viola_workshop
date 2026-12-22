@@ -97,6 +97,8 @@ class WorkOrderListItem(OutputModel):
     paid_date: dt.date | None
     status: str
     total: Decimal
+    # Richiesta del cliente: mostrata nelle schede della dashboard.
+    complaint: str = ""
 
 
 class WorkOrderDetail(WorkOrderListItem):

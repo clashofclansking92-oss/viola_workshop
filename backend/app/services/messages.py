@@ -4,7 +4,15 @@ import re
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from app.models import Appointment, Customer, Estimate, MaintenanceReminder, WorkOrder, WorkshopSettings
+from app.models import (
+    Appointment,
+    Customer,
+    Estimate,
+    MaintenanceReminder,
+    TireSet,
+    WorkOrder,
+    WorkshopSettings,
+)
 from app.services.costs import estimate_totals, work_order_totals
 
 
@@ -73,6 +81,24 @@ def reminder_draft(r: MaintenanceReminder, ws: WorkshopSettings) -> Draft:
         f"{_signature(ws)}"
     )
     return Draft(v.customer, f"Promemoria manutenzione {v.plate} - {r.maintenance_type}", text)
+
+
+def tire_set_draft(t: TireSet, ws: WorkshopSettings) -> Draft:
+    v = t.vehicle
+    tires = f"{t.brand} {t.model}".strip() + f" ({t.code})"
+    if t.status == "in_deposito":
+        body = (
+            f"le ricordiamo che presso la nostra officina sono custodite le sue gomme {t.season} "
+            f"{tires} del veicolo {v.description} targato {v.plate}.\n\n"
+            "È il momento del cambio gomme stagionale: ci contatti per fissare un appuntamento."
+        )
+    else:
+        body = (
+            f"è il momento del cambio gomme stagionale per il veicolo {v.description} targato {v.plate}.\n\n"
+            "Ci contatti per fissare un appuntamento."
+        )
+    text = f"{_greeting(v.customer)}\n\n{body}\n\n{_signature(ws)}"
+    return Draft(v.customer, f"Cambio gomme {v.plate}", text)
 
 
 def estimate_draft(e: Estimate, ws: WorkshopSettings) -> Draft:

@@ -7,6 +7,8 @@ from app.models import (
     Customer,
     Estimate,
     MaintenanceReminder,
+    TireChange,
+    TireSet,
     Vehicle,
     WorkOrder,
 )
@@ -14,6 +16,7 @@ from app.schemas.appointment import AppointmentOut
 from app.schemas.common import CustomerRef, TotalsOut, VehicleRef
 from app.schemas.estimate import EstimateDetail, EstimateItemOut, EstimateListItem
 from app.schemas.maintenance import ReminderOut
+from app.schemas.tire import TireChangeOut, TireSetOut
 from app.schemas.vehicle import VehicleListItem
 from app.schemas.work_order import (
     OtherCostOut,
@@ -147,3 +150,21 @@ def reminder_sort_key(r: ReminderOut):
 
 def _columns(obj) -> dict:
     return {c.key: getattr(obj, c.key) for c in obj.__mapper__.column_attrs}
+
+
+def tire_set_out(t: TireSet) -> TireSetOut:
+    return TireSetOut.model_validate(
+        {**_columns(t), "vehicle": vehicle_ref(t.vehicle), "customer": customer_ref(t.vehicle.customer)}
+    )
+
+
+def tire_change_out(c: TireChange) -> TireChangeOut:
+    return TireChangeOut.model_validate(
+        {
+            **_columns(c),
+            "mounted_set": c.mounted_set,
+            "removed_set": c.removed_set,
+            "vehicle": vehicle_ref(c.vehicle),
+            "customer": customer_ref(c.vehicle.customer),
+        }
+    )

@@ -207,11 +207,19 @@ Un flusso di lavoro tipico:
 6. **Manutenzioni future** → *Promemoria*: programmare il prossimo tagliando, la revisione,
    ecc. per data e/o chilometri. Le scadenze compaiono in Dashboard; quando la manutenzione
    viene eseguita, segnarla come completata e il programma propone la successiva.
-7. **Fine mese** → *Report*: incassi, manodopera, ricambi; pulsante **CSV** per aprire i dati
+7. **Cambio gomme stagionale** → *Gomme > Cambio gomme* (o dalla scheda del veicolo): scegliere
+   il veicolo, indicare cosa fare con le gomme smontate (**tenerle in deposito** con la posizione,
+   es. "Scaffale A3", **riconsegnarle** al cliente o **smaltirle**) e quali montare: quelle già in
+   deposito oppure gomme nuove (stagione estive/invernali, marca, codice/misura, DOT, cerchi).
+   La scheda *In deposito* mostra quante gomme estive e invernali sono custodite e di chi sono;
+   il pulsante **Contatta** prepara il messaggio WhatsApp/email per invitare il cliente al cambio.
+   Per gomme già montate o portate solo in deposito usare *Registra gomme*.
+8. **Fine mese** → *Report*: incassi, manodopera, ricambi; pulsante **CSV** per aprire i dati
    con Excel.
 
 Le eliminazioni chiedono sempre conferma. Un cliente con veicoli, interventi o preventivi
-non può essere eliminato, per non perdere lo storico.
+non può essere eliminato, per non perdere lo storico; lo stesso vale per un veicolo che ha
+gomme in deposito.
 
 ---
 

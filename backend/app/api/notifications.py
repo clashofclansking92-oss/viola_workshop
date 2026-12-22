@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app.api.deps import DbSession, bad_request, get_workshop_settings
 from app.api.estimates import load_estimate
+from app.api.tires import load_tire_set
 from app.api.loaders import APPOINTMENT_LOAD, REMINDER_LOAD
 from app.api.work_orders import load_work_order
 from app.core.config import get_settings
@@ -16,7 +17,7 @@ from app.services.pdf import estimate_pdf, work_order_pdf
 
 router = APIRouter(prefix="/notifications", tags=["notifiche"])
 
-Kind = Literal["reminder", "estimate", "work_order", "appointment"]
+Kind = Literal["reminder", "estimate", "work_order", "appointment", "tire_set"]
 
 
 def _one(db: DbSession, model, load, obj_id: int, message: str):
@@ -32,6 +33,8 @@ def _draft(db: DbSession, kind: Kind, obj_id: int) -> tuple[messages.Draft, byte
     if kind == "reminder":
         r = _one(db, MaintenanceReminder, REMINDER_LOAD, obj_id, "Promemoria non trovato.")
         return messages.reminder_draft(r, ws), None
+    if kind == "tire_set":
+        return messages.tire_set_draft(load_tire_set(db, obj_id), ws), None
     if kind == "appointment":
         a = _one(db, Appointment, APPOINTMENT_LOAD, obj_id, "Appuntamento non trovato.")
         return messages.appointment_draft(a, ws), None

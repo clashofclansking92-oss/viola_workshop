@@ -27,7 +27,7 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: M
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-900/50 sm:p-4 sm:py-10">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/60 sm:p-4 sm:py-10">
       {/* Su smartphone la finestra occupa tutto lo schermo; da tablet in su è centrata. */}
       <div role="dialog" aria-modal="true" aria-label={title} className={`flex min-h-dvh w-full flex-col bg-white shadow-xl sm:min-h-0 sm:rounded-xl ${SIZES[size]}`}>
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:static sm:rounded-t-xl sm:px-5 sm:py-3.5">

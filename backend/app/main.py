@@ -16,6 +16,7 @@ from app.api import (
     reminders,
     reports,
     settings,
+    tires,
     vehicles,
     work_orders,
 )
@@ -80,8 +81,9 @@ def _italian_message(err: dict) -> str:
     if kind == "too_long":
         return "Troppi elementi"
     if kind == "value_error":
-        loc = err.get("loc", ())
-        if loc and loc[-1] == "email":
+        loc = [str(p) for p in err.get("loc", ())]
+        # Per EmailStr | "" il percorso termina con il tipo, non con il nome del campo.
+        if "email" in loc or "valid email" in str(err.get("msg", "")):
             return "Indirizzo email non valido"
         msg = str(err.get("msg", ""))
         return msg.removeprefix("Value error, ")
@@ -96,9 +98,15 @@ async def validation_handler(_: Request, exc: RequestValidationError) -> JSONRes
         # Per i campi Literal | EmailStr pydantic aggiunge il nome del tipo al percorso.
         loc = [p for p in loc if not p.startswith(("literal[", "function-"))]
         field = ".".join(loc)
-        errors.append({"field": field, "message": _italian_message(err)})
-    # Un solo messaggio per campo (le union producono più errori sullo stesso campo).
-    unique = list({e["field"]: e for e in errors}.values())
+        errors.append({"field": field, "message": _italian_message(err), "generic": err.get("type") == "literal_error"})
+    # Un solo messaggio per campo: le union (es. EmailStr | "") producono più errori sullo stesso
+    # campo; si preferisce quello specifico ("Indirizzo email non valido") a quello generico.
+    by_field: dict[str, dict] = {}
+    for e in errors:
+        current = by_field.get(e["field"])
+        if current is None or (current["generic"] and not e["generic"]):
+            by_field[e["field"]] = e
+    unique = [{"field": e["field"], "message": e["message"]} for e in by_field.values()]
     first = unique[0] if unique else None
     detail = f"Dati non validi: {first['message'].lower()}" if first and not first["field"] else "Dati non validi"
     return JSONResponse(status_code=422, content={"detail": detail, "errors": unique})
@@ -134,7 +142,7 @@ api.include_router(auth.router)
 protected = APIRouter(dependencies=[Depends(get_current_user)])
 for module in (
     customers, vehicles, appointments, work_orders, estimates,
-    reminders, notifications, settings, dashboard, reports,
+    reminders, tires, notifications, settings, dashboard, reports,
 ):  # fmt: skip
     protected.include_router(module.router)
 api.include_router(protected)

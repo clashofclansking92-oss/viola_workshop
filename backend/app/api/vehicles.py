@@ -16,6 +16,7 @@ from app.models import (
     Estimate,
     MaintenanceHistory,
     MaintenanceReminder,
+    TireSet,
     Vehicle,
     WorkOrder,
 )
@@ -120,13 +121,19 @@ def delete_vehicle(vehicle_id: int, db: DbSession) -> Response:
         for model, label in ((WorkOrder, "interventi"), (Estimate, "preventivi"))
         if db.scalar(select(func.count()).select_from(model).where(model.vehicle_id == vehicle_id))
     ]
+    if db.scalar(
+        select(func.count()).select_from(TireSet).where(
+            TireSet.vehicle_id == vehicle_id, TireSet.status == "in_deposito"
+        )
+    ):
+        linked.append("gomme in deposito")
     if linked:
         raise conflict(
             "Impossibile eliminare il veicolo: sono presenti "
             + " e ".join(linked)
             + " collegati. Lo storico deve essere conservato."
         )
-    # Appuntamenti, promemoria e storico manutenzioni vengono eliminati in cascata.
+    # Appuntamenti, promemoria, storico manutenzioni e gomme non in deposito vengono eliminati in cascata.
     db.delete(vehicle)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

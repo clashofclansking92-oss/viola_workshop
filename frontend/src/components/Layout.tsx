@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { useTheme } from '../hooks/useTheme'
 
 interface NavItem {
   to: string
@@ -22,6 +23,7 @@ const NAV: NavItem[] = [
   { to: '/interventi', label: 'Interventi', icon: icon('M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.4-.4-2.4z') },
   { to: '/preventivi', label: 'Preventivi', icon: icon('M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5') },
   { to: '/promemoria', label: 'Promemoria', icon: icon('M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0') },
+  { to: '/gomme', label: 'Gomme', icon: icon('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21') },
   { to: '/report', label: 'Report', icon: icon('M4 20V10M10 20V4M16 20v-7M22 20H2') },
   { to: '/impostazioni', label: 'Impostazioni', icon: icon('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z') },
 ]
@@ -49,7 +51,31 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function UserBox() {
+function ThemeToggle({ theme, onToggle }: { theme: 'light' | 'dark'; onToggle: () => void }) {
+  const dark = theme === 'dark'
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={dark}
+      className="mb-2 flex w-full items-center justify-center gap-2 rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 max-lg:min-h-11"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+        {dark ? (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </>
+        ) : (
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+        )}
+      </svg>
+      {dark ? 'Tema chiaro' : 'Tema scuro'}
+    </button>
+  )
+}
+
+function UserBox({ theme, onToggleTheme }: { theme: 'light' | 'dark'; onToggleTheme: () => void }) {
   const { user, logout } = useAuth()
   return (
     <div className="border-t border-slate-800 px-4 py-4">
@@ -57,10 +83,11 @@ function UserBox() {
         <span className="block text-xs text-slate-500">Utente</span>
         {user?.full_name || user?.username}
       </div>
+      <ThemeToggle theme={theme} onToggle={onToggleTheme} />
       <button
         type="button"
         onClick={() => logout()}
-        className="w-full rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800"
+        className="w-full rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 max-lg:min-h-11"
       >
         Esci
       </button>
@@ -83,6 +110,7 @@ function Brand() {
 export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
+  const { theme, toggle } = useTheme()
 
   // Chiude il menu mobile cambiando pagina o premendo Esc.
   useEffect(() => setMenuOpen(false), [location.pathname])
@@ -96,18 +124,18 @@ export function Layout() {
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Sidebar desktop */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-slate-900 lg:flex">
+      <aside className="theme-fixed fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-slate-900 lg:flex">
         <div className="px-5 py-5">
           <Brand />
         </div>
         <div className="flex-1 overflow-y-auto">
           <NavList />
         </div>
-        <UserBox />
+        <UserBox theme={theme} onToggleTheme={toggle} />
       </aside>
 
       {/* Header mobile */}
-      <header className="mobile-header sticky top-0 z-30 bg-slate-900 pt-[env(safe-area-inset-top)] lg:hidden">
+      <header className="theme-fixed mobile-header sticky top-0 z-30 bg-slate-900 pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex items-center justify-between px-4 py-2.5">
           <Brand />
           <button
@@ -126,7 +154,7 @@ export function Layout() {
         {menuOpen && (
           <div id="menu-mobile" className="max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-slate-800 pt-2">
             <NavList onNavigate={() => setMenuOpen(false)} />
-            <UserBox />
+            <UserBox theme={theme} onToggleTheme={toggle} />
           </div>
         )}
       </header>

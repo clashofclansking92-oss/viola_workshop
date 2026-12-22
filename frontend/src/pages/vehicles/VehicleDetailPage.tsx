@@ -13,6 +13,7 @@ import { vehiclesService } from '../../services/vehicles'
 import type { ReminderOut } from '../../types'
 import { formatDate, formatKm } from '../../utils/format'
 import { CompleteReminderModal, ReminderFormModal } from '../reminders/ReminderModals'
+import { VehicleTiresCard } from '../tires/VehicleTiresCard'
 import { VehicleFormModal } from './VehicleFormModal'
 
 export default function VehicleDetailPage() {
@@ -135,6 +136,10 @@ export default function VehicleDetailPage() {
             />
           )}
         </Card>
+      </div>
+
+      <div className="mt-6">
+        <VehicleTiresCard vehicleId={v.id} onChanged={vehicle.reload} />
       </div>
 
       {history.error && (

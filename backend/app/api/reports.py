@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Query
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 
 from app.api.deps import DbSession, bad_request, get_or_404
@@ -21,6 +22,14 @@ MONTHS = [
     "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
     "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre",
 ]  # fmt: skip
+
+
+CENT = Decimal("0.01")
+
+
+def _json(data):
+    """Importi come stringhe esatte a 2 decimali ("122.00"), come nel resto dell'API: mai float."""
+    return jsonable_encoder(data, custom_encoder={Decimal: lambda d: str(d.quantize(CENT))})
 
 
 def _zero_totals() -> dict[str, Decimal]:
@@ -69,13 +78,13 @@ def completed_work_orders(
             ]
             + [["TOTALE", "", "", "", "", "", *(totals[k] for k in AMOUNT_KEYS), ""]],
         )  # fmt: skip
-    return {
+    return _json({
         "items": [
             {**work_order_list_item(wo).model_dump(), **{k: a[k] for k in AMOUNT_KEYS if k != "total"}}
             for wo, a in items
         ],
         "totals": {**totals, "vat_rate": None},
-    }
+    })
 
 
 @router.get("/monthly")
@@ -105,7 +114,7 @@ def monthly_report(
         body = [[MONTHS[m["month"] - 1], m["work_orders"], *(m[k] for k in AMOUNT_KEYS)] for m in months]
         body.append(["TOTALE", totals["work_orders"], *(totals[k] for k in AMOUNT_KEYS)])
         return csv_response(f"incassi_{year}.csv", header, body)
-    return {"year": year, "months": months, "totals": totals}
+    return _json({"year": year, "months": months, "totals": totals})
 
 
 @router.get("/outstanding-estimates")
@@ -129,7 +138,7 @@ def outstanding_estimates(db: DbSession, format: Format = "json"):
             ],
         )  # fmt: skip
     items = [estimate_list_item(e) for e in rows]
-    return {"items": items, "total_amount": sum((i.total for i in items), Decimal("0.00"))}
+    return _json({"items": items, "total_amount": sum((i.total for i in items), Decimal("0.00"))})
 
 
 @router.get("/customer-history/{customer_id}")
