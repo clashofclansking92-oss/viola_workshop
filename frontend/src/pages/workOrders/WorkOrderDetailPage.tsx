@@ -11,13 +11,14 @@ import { useToast } from '../../hooks/useToast'
 import { errorMessage } from '../../services/api'
 import { categoriesService, settingsService } from '../../services/settings'
 import { workOrdersService } from '../../services/workOrders'
-import type { Category, OtherCostOut, PartOut, TaskOut, WorkOrderDetail, WorkOrderStatus } from '../../types'
+import type { Category, NextReminderIn, OtherCostOut, PartOut, TaskOut, WorkOrderDetail, WorkOrderStatus } from '../../types'
 import { normalizeDecimal } from '../../utils/decimal'
 import { todayIso } from '../../utils/dates'
 import { formatDate, formatDateTime, formatKm, formatNumber } from '../../utils/format'
 import { intOrNull, numToStr, s, splitError, type FieldErrors } from '../../utils/forms'
 import { WORK_ORDER_STATUS, options } from '../../utils/labels'
 import { OtherCostModal, PartModal, TaskModal } from './LineModals'
+import { PaymentModal } from './PaymentModal'
 
 interface MainForm {
   status: WorkOrderStatus
@@ -72,6 +73,7 @@ export default function WorkOrderDetailPage() {
   const [partEdit, setPartEdit] = useState<{ open: boolean; item: PartOut | null }>({ open: false, item: null })
   const [costEdit, setCostEdit] = useState<{ open: boolean; item: OtherCostOut | null }>({ open: false, item: null })
   const [deleting, setDeleting] = useState<Deleting>(null)
+  const [paying, setPaying] = useState<string | null>(null)
   const [contact, setContact] = useState(false)
   const [printing, setPrinting] = useState(false)
 
@@ -86,32 +88,47 @@ export default function WorkOrderDetailPage() {
   const dirty = JSON.stringify(form) !== JSON.stringify(toForm(wo))
   const set = (k: keyof MainForm) => (e: { target: { value: string } }) => setForm((f) => (f ? { ...f, [k]: e.target.value } : f))
 
-  const saveMain = async (override?: Partial<MainForm>) => {
-    const f = { ...form, ...override }
+  const validate = (f: MainForm): boolean => {
     const errs: FieldErrors = {}
     if (!f.entry_date) errs.entry_date = 'Indica la data di ingresso.'
     if (f.vat_rate.trim() && !/^\d{1,2}([.,]\d{1,2})?$/.test(f.vat_rate.trim())) errs.vat_rate = 'Aliquota non valida.'
     setErrors(errs)
-    if (Object.keys(errs).length) return
+    return Object.keys(errs).length === 0
+  }
+
+  const update = async (f: MainForm, next_reminder: NextReminderIn | null) => {
+    const updated = await workOrdersService.update(wo.id, {
+      customer_id: wo.customer_id,
+      vehicle_id: wo.vehicle_id,
+      entry_date: f.entry_date,
+      expected_completion_date: f.expected_completion_date || null,
+      completion_date: f.completion_date || null,
+      paid_date: f.paid_date || null,
+      mileage: intOrNull(f.mileage),
+      complaint: f.complaint.trim(),
+      diagnosis: f.diagnosis.trim(),
+      work_performed: f.work_performed.trim(),
+      internal_notes: f.internal_notes.trim(),
+      status: f.status,
+      vat_rate: f.vat_rate.trim() ? normalizeDecimal(f.vat_rate) : null,
+      next_reminder,
+    })
+    setData(updated)
+  }
+
+  const openPayment = (date: string) => {
+    if (validate(form)) setPaying(date)
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    // Pagamento inserito a mano: stessa finestra del pulsante, con il promemoria.
+    if (form.paid_date && !wo.paid_date) return openPayment(form.paid_date)
+    if (!validate(form)) return
     setSaving(true)
     setFormError(null)
     try {
-      const updated = await workOrdersService.update(wo.id, {
-        customer_id: wo.customer_id,
-        vehicle_id: wo.vehicle_id,
-        entry_date: f.entry_date,
-        expected_completion_date: f.expected_completion_date || null,
-        completion_date: f.completion_date || null,
-        paid_date: f.paid_date || null,
-        mileage: intOrNull(f.mileage),
-        complaint: f.complaint.trim(),
-        diagnosis: f.diagnosis.trim(),
-        work_performed: f.work_performed.trim(),
-        internal_notes: f.internal_notes.trim(),
-        status: f.status,
-        vat_rate: f.vat_rate.trim() ? normalizeDecimal(f.vat_rate) : null,
-      })
-      setData(updated)
+      await update(form, null)
       toast.success('Intervento salvato.')
     } catch (err) {
       const r = splitError(err)
@@ -120,11 +137,6 @@ export default function WorkOrderDetailPage() {
     } finally {
       setSaving(false)
     }
-  }
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    void saveMain()
   }
 
   const printPdf = async () => {
@@ -271,12 +283,30 @@ export default function WorkOrderDetailPage() {
               {wo.paid_date ? (
                 <p className="text-sm text-green-700">Pagato il {formatDate(wo.paid_date)}</p>
               ) : (
-                <Button variant="success" className="w-full" loading={saving} onClick={() => void saveMain({ paid_date: todayIso() })}>
-                  Segna come pagato oggi
+                <Button variant="success" className="w-full" disabled={saving} onClick={() => openPayment(form.paid_date || todayIso())}>
+                  Registra pagamento
                 </Button>
               )}
               <p className="text-xs text-slate-500">La data di pagamento determina gli incassi nei report. Salva le modifiche dopo averla cambiata.</p>
             </div>
+          </Card>
+          <Card title="Prossima manutenzione">
+            {wo.reminder ? (
+              <div className="space-y-1 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{wo.reminder.maintenance_type}</span> <StatusBadge kind="reminder" status={wo.reminder.status} />
+                </div>
+                <p className="text-slate-600">
+                  {formatDate(wo.reminder.next_date)}
+                  {wo.reminder.next_mileage !== null && ` o ${formatKm(wo.reminder.next_mileage)}`}
+                </p>
+                <Link to="/promemoria" className="link">
+                  Vai ai promemoria
+                </Link>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">Nessun promemoria: verrà proposto al momento del pagamento.</p>
+            )}
           </Card>
           <p className="text-xs text-slate-400">Creato il {formatDateTime(wo.created_at)}</p>
         </div>
@@ -419,6 +449,19 @@ export default function WorkOrderDetailPage() {
         save={(data) => (costEdit.item ? workOrdersService.updateOtherCost(wo.id, costEdit.item.id, data) : workOrdersService.addOtherCost(wo.id, data))}
         onSaved={lineSaved('Costo salvato.')}
       />
+      {paying !== null && (
+        <PaymentModal
+          workOrder={wo}
+          initialDate={paying}
+          currentKm={intOrNull(form.mileage) ?? wo.vehicle.mileage}
+          onClose={() => setPaying(null)}
+          save={async (paid_date, reminder) => {
+            await update({ ...form, paid_date }, reminder)
+            setPaying(null)
+            toast.success('Pagamento registrato.')
+          }}
+        />
+      )}
       {contact && <ContactCustomerModal open kind="work_order" id={wo.id} onClose={() => setContact(false)} />}
       <ConfirmDialog
         open={!!deleting}

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
-import { FormError, FormField, Input, Textarea } from '../../components/Form'
+import { Checkbox, FormError, FormField, Input, Textarea } from '../../components/Form'
 import { Modal } from '../../components/Modal'
 import { customersService } from '../../services/customers'
 import type { CustomerDetail, CustomerIn, CustomerOut } from '../../types'
@@ -24,6 +24,7 @@ const empty = {
   postal_code: '',
   city: '',
   notes: '',
+  whatsapp_consent: false,
 }
 
 type FormState = typeof empty
@@ -51,6 +52,7 @@ export function CustomerFormModal({ open, customer, onClose, onSaved }: Props) {
             postal_code: s(customer.postal_code),
             city: s(customer.city),
             notes: s(customer.notes),
+            whatsapp_consent: customer.whatsapp_consent,
           }
         : empty,
     )
@@ -78,6 +80,7 @@ export function CustomerFormModal({ open, customer, onClose, onSaved }: Props) {
       postal_code: form.postal_code.trim(),
       city: form.city.trim(),
       notes: form.notes.trim(),
+      whatsapp_consent: form.whatsapp_consent,
     }
     setBusy(true)
     setFormError(null)
@@ -140,6 +143,13 @@ export function CustomerFormModal({ open, customer, onClose, onSaved }: Props) {
           <FormField label="Città" error={errors.city}>
             <Input value={form.city} onChange={set('city')} maxLength={100} />
           </FormField>
+          <div className="sm:col-span-2">
+            <Checkbox
+              label="Il cliente acconsente a ricevere promemoria automatici su WhatsApp"
+              checked={form.whatsapp_consent}
+              onChange={(e) => setForm((f) => ({ ...f, whatsapp_consent: e.target.checked }))}
+            />
+          </div>
           <FormField label="Note" error={errors.notes} className="sm:col-span-2">
             <Textarea value={form.notes} onChange={set('notes')} />
           </FormField>

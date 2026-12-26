@@ -56,6 +56,7 @@ export interface CustomerIn {
   postal_code: string
   city: string
   notes: string
+  whatsapp_consent: boolean
 }
 
 export interface CustomerOut extends CustomerIn {
@@ -155,6 +156,20 @@ export type WorkOrderStatus =
   | 'completato'
   | 'consegnato'
 
+export interface NextReminderIn {
+  maintenance_type: string
+  next_date: string
+  interval_months: number | null
+  next_mileage: number | null
+  interval_km: number | null
+}
+
+export interface NextReminderOut extends Omit<NextReminderIn, 'next_date'> {
+  id: number
+  next_date: string | null
+  status: ReminderStatus
+}
+
 export interface WorkOrderIn {
   customer_id: number
   vehicle_id: number
@@ -169,6 +184,7 @@ export interface WorkOrderIn {
   internal_notes: string
   status: WorkOrderStatus
   vat_rate: Decimal | null
+  next_reminder: NextReminderIn | null
 }
 
 export interface WorkOrderListItem {
@@ -241,6 +257,7 @@ export interface WorkOrderDetail extends WorkOrderListItem {
   parts: PartOut[]
   other_costs: OtherCostOut[]
   totals: Totals
+  reminder: NextReminderOut | null
   created_at: string
 }
 
@@ -365,6 +382,32 @@ export interface SettingsIn {
 
 export interface SettingsOut extends SettingsIn {
   email_enabled: boolean
+}
+
+export interface WhatsAppSettingsIn {
+  wa_auto_reminders: boolean
+  wa_auto_tires: boolean
+  wa_days_before: number
+  tire_winter_day: number
+  tire_winter_month: number
+  tire_summer_day: number
+  tire_summer_month: number
+}
+
+export interface WhatsAppSettings extends WhatsAppSettingsIn {
+  configured: boolean
+  customers_with_consent: number
+}
+
+export interface WhatsAppMessage {
+  id: number
+  kind: 'reminder' | 'tires' | 'test'
+  status: 'in_invio' | 'inviato' | 'errore'
+  phone: string
+  error: string
+  attempted_at: string
+  customer_name: string | null
+  plate: string | null
 }
 
 export interface Category {

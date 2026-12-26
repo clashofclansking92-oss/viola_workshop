@@ -32,6 +32,16 @@ class WorkshopSettings(TimestampMixin, Base):
     default_hourly_rate: Mapped[Decimal] = mapped_column(Money, nullable=False, default=Decimal("40.00"))
     document_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
+    # Invio automatico su WhatsApp: disattivato finché il titolare non lo abilita.
+    wa_auto_reminders: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    wa_auto_tires: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    wa_days_before: Mapped[int] = mapped_column(Integer, nullable=False, default=14)
+    # Date annuali degli avvisi di cambio gomme.
+    tire_winter_day: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    tire_winter_month: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    tire_summer_day: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    tire_summer_month: Mapped[int] = mapped_column(Integer, nullable=False, default=4)
+
 
 class TaskCategory(Base):
     __tablename__ = "task_categories"

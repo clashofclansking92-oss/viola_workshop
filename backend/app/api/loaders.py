@@ -17,7 +17,7 @@ WORK_ORDER_LIST_LOAD = (
     selectinload(WorkOrder.parts),
     selectinload(WorkOrder.other_costs),
 )
-WORK_ORDER_DETAIL_LOAD = (*WORK_ORDER_LIST_LOAD, joinedload(WorkOrder.estimate))
+WORK_ORDER_DETAIL_LOAD = (*WORK_ORDER_LIST_LOAD, joinedload(WorkOrder.estimate), joinedload(WorkOrder.reminder))
 
 ESTIMATE_LOAD = (
     joinedload(Estimate.customer),

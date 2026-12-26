@@ -5,6 +5,7 @@ from app.models.maintenance import MaintenanceHistory, MaintenanceReminder
 from app.models.tire import TireChange, TireSet
 from app.models.user import TaskCategory, User, WorkshopSettings
 from app.models.vehicle import Vehicle
+from app.models.whatsapp import WhatsAppMessage
 from app.models.work_order import WorkOrder, WorkOrderOtherCost, WorkOrderPart, WorkOrderTask
 
 __all__ = [
@@ -19,6 +20,7 @@ __all__ = [
     "TireSet",
     "User",
     "Vehicle",
+    "WhatsAppMessage",
     "WorkOrder",
     "WorkOrderOtherCost",
     "WorkOrderPart",

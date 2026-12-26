@@ -12,14 +12,16 @@ import { categoriesService, settingsService } from '../services/settings'
 import type { Category, SettingsIn } from '../types'
 import { normalizeDecimal } from '../utils/decimal'
 import { s, splitError, type FieldErrors } from '../utils/forms'
+import { WhatsAppCard } from './WhatsAppCard'
 
 export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Impostazioni" />
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="xl:col-span-2">
+        <div className="space-y-6 xl:col-span-2">
           <WorkshopSettings />
+          <WhatsAppCard />
         </div>
         <div className="space-y-6">
           <CategoriesCard />
@@ -146,7 +148,7 @@ function WorkshopSettings() {
               {data.email_enabled
                 ? 'Le email (promemoria, preventivi, riepiloghi intervento) vengono inviate tramite il server SMTP configurato.'
                 : "Per abilitare l'invio delle email imposta le variabili SMTP_* nel file .env e riavvia i container."}{' '}
-              I messaggi WhatsApp si aprono direttamente nel browser e non richiedono configurazione.
+              Il pulsante WhatsApp di «Contatta cliente» apre il messaggio nel browser e non richiede configurazione.
             </p>
           </div>
         </form>

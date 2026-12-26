@@ -46,7 +46,7 @@ Totals       { labor, parts, other, subtotal, vat_rate, vat, total }   // string
 ## Clienti
 
 ```
-CustomerIn  { first_name*, last_name*, company_name?, tax_code?, phone, email, address, postal_code, city, notes }
+CustomerIn  { first_name*, last_name*, company_name?, tax_code?, phone, email, address, postal_code, city, notes, whatsapp_consent }
 CustomerOut { id, ...CustomerIn, display_name, created_at }
 CustomerDetail = CustomerOut + { vehicles: VehicleOut[] }
 ```
@@ -124,6 +124,7 @@ OtherCostOut{ id, ...OtherCostIn, total }
 | POST | /api/work-orders | WorkOrderIn | WorkOrderDetail (201) |
 | GET | /api/work-orders/{id} | | WorkOrderDetail |
 | PUT | /api/work-orders/{id} | WorkOrderIn | WorkOrderDetail |
+| | | WorkOrderIn accetta `next_reminder: {maintenance_type*, next_date*, interval_months, next_mileage, interval_km} \| null`: crea o aggiorna l'unico promemoria dell'intervento; null = invariato | WorkOrderDetail include `reminder` |
 | DELETE | /api/work-orders/{id} | | 204 |
 | POST | /api/work-orders/{id}/tasks | TaskIn | WorkOrderDetail |
 | PUT | /api/work-orders/{id}/tasks/{task_id} | TaskIn | WorkOrderDetail |
@@ -230,6 +231,9 @@ Category    { id, name }
 ```
 
 | GET / PUT | /api/settings | SettingsIn | SettingsOut |
+| GET / PUT | /api/whatsapp/settings | `{wa_auto_reminders, wa_auto_tires, wa_days_before, tire_winter_day, tire_winter_month, tire_summer_day, tire_summer_month}` | + `{configured, customers_with_consent}` |
+| GET | /api/whatsapp/messages?limit=50 | | `{id, kind, status, phone, error, attempted_at, customer_name, plate}[]` |
+| POST | /api/whatsapp/test | `{phone}` | messaggio registrato (503 se non configurato, 502 se rifiutato) |
 |---|---|---|---|
 | GET | /api/categories | | Category[] |
 | POST | /api/categories | `{name}` | Category (201); 409 se esiste |

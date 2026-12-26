@@ -19,6 +19,7 @@ class CustomerIn(InputModel):
     postal_code: str = Field(default="", max_length=10)
     city: str = Field(default="", max_length=100)
     notes: str = Field(default="", max_length=10_000)
+    whatsapp_consent: bool = False
 
     @field_validator("company_name", "tax_code", mode="before")
     @classmethod
@@ -64,6 +65,7 @@ class CustomerOut(OutputModel):
     postal_code: str
     city: str
     notes: str
+    whatsapp_consent: bool
     display_name: str
     created_at: datetime
 

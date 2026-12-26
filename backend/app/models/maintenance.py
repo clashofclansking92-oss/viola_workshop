@@ -20,6 +20,10 @@ class MaintenanceReminder(TimestampMixin, Base):
     vehicle_id: Mapped[int] = mapped_column(
         ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    # Intervento da cui è nato il promemoria: al massimo uno per intervento.
+    work_order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("work_orders.id", ondelete="SET NULL"), unique=True
+    )
     maintenance_type: Mapped[str] = mapped_column(String(80), nullable=False)
     last_date: Mapped[dt.date | None] = mapped_column(Date)
     last_mileage: Mapped[int | None] = mapped_column(Integer)

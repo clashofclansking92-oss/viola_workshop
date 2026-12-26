@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -18,16 +20,33 @@ from app.api import (
     settings,
     tires,
     vehicles,
+    whatsapp,
     work_orders,
 )
 from app.api.deps import get_current_user
 from app.core.config import get_settings
+from app.core.database import SessionLocal
+from app.services.auto_messages import Scheduler
 
 logger = logging.getLogger("officina")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Avvia i promemoria automatici solo se WhatsApp è configurato nel file .env."""
+    scheduler = None
+    if get_settings().whatsapp_configured:
+        scheduler = Scheduler(get_settings(), SessionLocal)
+        scheduler.start()
+    yield
+    if scheduler:
+        scheduler.stop()
+
 
 _docs = get_settings().enable_api_docs
 app = FastAPI(
     title="Gestionale Officina",
+    lifespan=lifespan,
     docs_url="/api/docs" if _docs else None,
     redoc_url=None,
     openapi_url="/api/openapi.json" if _docs else None,
@@ -142,7 +161,7 @@ api.include_router(auth.router)
 protected = APIRouter(dependencies=[Depends(get_current_user)])
 for module in (
     customers, vehicles, appointments, work_orders, estimates,
-    reminders, tires, notifications, settings, dashboard, reports,
+    reminders, tires, notifications, whatsapp, settings, dashboard, reports,
 ):  # fmt: skip
     protected.include_router(module.router)
 api.include_router(protected)

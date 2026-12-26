@@ -92,6 +92,7 @@ def work_order_detail(wo: WorkOrder) -> WorkOrderDetail:
                 for o in wo.other_costs
             ],
             "totals": TotalsOut(**totals.as_dict()),
+            "reminder": wo.reminder,
         }
     )
 

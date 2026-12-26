@@ -40,7 +40,15 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
 
-    # Prefisso internazionale usato per i link WhatsApp quando il numero non lo contiene.
+    # WhatsApp Cloud API (facoltativa): senza token e ID numero l'invio automatico è disattivato.
+    whatsapp_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = "v24.0"
+    whatsapp_template_language: str = "it"
+    whatsapp_template_reminder: str = "promemoria_manutenzione"
+    whatsapp_template_tires: str = "cambio_gomme"
+
+    # Prefisso internazionale usato per i numeri WhatsApp quando il numero non lo contiene.
     default_phone_prefix: str = "39"
 
     @field_validator("secret_key")
@@ -59,6 +67,10 @@ class Settings(BaseSettings):
     @property
     def email_enabled(self) -> bool:
         return bool(self.smtp_host and (self.smtp_from or self.smtp_username))
+
+    @property
+    def whatsapp_configured(self) -> bool:
+        return bool(self.whatsapp_token and self.whatsapp_phone_number_id)
 
 
 @lru_cache

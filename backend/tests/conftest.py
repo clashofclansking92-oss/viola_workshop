@@ -6,6 +6,8 @@ os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "chiave-di-test-" + "x" * 40
 os.environ["SMTP_HOST"] = ""
 os.environ["CORS_ORIGINS"] = ""
+os.environ["WHATSAPP_TOKEN"] = ""
+os.environ["WHATSAPP_PHONE_NUMBER_ID"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

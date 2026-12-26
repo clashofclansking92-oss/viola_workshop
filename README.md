@@ -221,6 +221,9 @@ Un flusso di lavoro tipico:
    In attesa ricambi / In attesa autorizzazione cliente → Completato → Consegnato*.
 5. **Consegna e pagamento** → impostare lo stato *Consegnato* e la **data di pagamento**:
    l'importo entra negli **incassi del mese**. Stampare il riepilogo PDF dell'intervento.
+   Alla creazione e al pagamento viene proposto il **promemoria della prossima manutenzione**:
+   tra 1, 2 o 4 anni, a una data scelta dal calendario oppure dopo un certo numero di km.
+   Al pagamento viene aggiornato lo stesso promemoria, senza duplicati.
 6. **Manutenzioni future** → *Promemoria*: programmare il prossimo tagliando, la revisione,
    ecc. per data e/o chilometri. Le scadenze compaiono in Dashboard; quando la manutenzione
    viene eseguita, segnarla come completata e il programma propone la successiva.
@@ -247,13 +250,64 @@ messaggio al cliente con il testo già pronto in italiano (modificabile prima de
 I promemoria sono comunque **sempre visibili dentro l'applicazione**, anche senza configurare
 nulla.
 
-### WhatsApp - nessuna configurazione
+### WhatsApp manuale - nessuna configurazione
 
 Il pulsante **WhatsApp** apre WhatsApp Web o WhatsApp Desktop (link `wa.me`) con il numero del
 cliente e il messaggio già scritto: basta premere **Invio**. Non serve alcun account aziendale né
 servizio a pagamento; è sufficiente aver effettuato l'accesso a WhatsApp sul PC.
 Ai numeri salvati senza prefisso internazionale viene aggiunto il prefisso
 `DEFAULT_PHONE_PREFIX` (predefinito `39`, Italia).
+
+### WhatsApp automatico - facoltativo
+
+Il programma può inviare **da solo** i promemoria di manutenzione (14 giorni prima) e l'avviso
+del cambio gomme (10 ottobre a chi ha le estive montate, 10 aprile a chi ha le invernali).
+Giorni e date si cambiano in *Impostazioni > Promemoria automatici WhatsApp*.
+
+L'app WhatsApp Business da sola non permette l'invio automatico: serve **WhatsApp Cloud API**
+di Meta. Ogni messaggio ha un costo stabilito da Meta.
+
+1. Collegare il numero a WhatsApp Cloud API da <https://business.facebook.com>. Per continuare a
+   usare **anche l'app** sullo stesso numero serve la modalità *Coexistence*, di solito attivata
+   tramite un fornitore: **non** scollegare o cancellare il numero dall'app prima di aver verificato.
+   Se il fornitore usa un indirizzo API proprio, l'invio da questo programma non funziona: serve
+   l'accesso diretto a `graph.facebook.com`.
+2. In *WhatsApp Manager > Modelli di messaggio* creare due modelli in **italiano**, categoria
+   *Utilità* (Meta può riclassificarli come *Marketing*), con esattamente questi segnaposto:
+
+   **`promemoria_manutenzione`**
+   ```text
+   Gentile {{1}}, le ricordiamo che per il veicolo {{2}} targato {{3}} è prevista la manutenzione "{{4}}" {{5}}. Per fissare un appuntamento contatti {{6}}. Se non desidera più ricevere questi promemoria, ci avvisi rispondendo STOP.
+   ```
+   (1 cliente, 2 veicolo, 3 targa, 4 manutenzione, 5 scadenza, 6 nome e telefono dell'officina)
+
+   **`cambio_gomme`**
+   ```text
+   Gentile {{1}}, è il momento del cambio stagionale: {{2}} per il veicolo {{3}} targato {{4}}. Per fissare un appuntamento contatti {{5}}. Se non desidera più ricevere questi promemoria, ci avvisi rispondendo STOP.
+   ```
+   (1 cliente, 2 gomme da montare, 3 veicolo, 4 targa, 5 nome e telefono dell'officina)
+3. Creare un token **permanente** (utente di sistema) con permesso `whatsapp_business_messaging`
+   e copiarlo nel file `.env` insieme all'ID del numero (non è il numero di telefono):
+   ```ini
+   WHATSAPP_TOKEN=<token>
+   WHATSAPP_PHONE_NUMBER_ID=<ID del numero>
+   ```
+4. Applicare con `docker compose up -d`, poi in *Impostazioni* premere **Invia prova** e attivare
+   gli invii desiderati.
+5. Nella scheda di ogni cliente spuntare il **consenso WhatsApp**, dopo averlo ottenuto. Senza
+   consenso non parte nulla. Se un cliente risponde STOP, togliere la spunta a mano.
+
+Come funziona:
+
+- I messaggi partono tra le 9 e le 19, **solo con il programma acceso**. Se il PC era spento
+  partono alla riaccensione: entro 14 giorni per le gomme, fino a 30 giorni dopo la scadenza per
+  le manutenzioni.
+- Per le manutenzioni a km conta l'ultimo chilometraggio registrato (avviso da 1.000 km prima).
+- Se il veicolo ha un intervento aperto, il promemoria di manutenzione è rimandato.
+- Per il cambio gomme sono avvisati solo i veicoli con le gomme montate registrate in *Gomme*.
+- Ogni avviso parte **una sola volta**. Un messaggio rifiutato viene ritentato fino a 3 volte; se
+  l'esito è incerto non viene ripetuto: contattare il cliente a mano.
+- *Ultimi messaggi* mostra gli invii. «Inviato» significa accettato da WhatsApp, non consegnato.
 
 ### Email - facoltativa
 

@@ -21,6 +21,15 @@ export function addDays(iso: string, days: number): string {
   return toIsoDate(d)
 }
 
+/** Stesso giorno dopo N anni (29 febbraio → 28 febbraio negli anni non bisestili). */
+export function addYears(iso: string, years: number): string {
+  const d = parseIsoDate(iso)
+  const month = d.getMonth()
+  d.setFullYear(d.getFullYear() + years)
+  if (d.getMonth() !== month) d.setDate(0)
+  return toIsoDate(d)
+}
+
 /** Lunedì della settimana che contiene la data. */
 export function startOfWeek(iso: string): string {
   const d = parseIsoDate(iso)

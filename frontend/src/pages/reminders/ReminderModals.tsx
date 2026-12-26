@@ -14,7 +14,7 @@ const CUSTOM = '__custom__'
 
 let typesCache: string[] | null = null
 
-function useReminderTypes(): string[] {
+export function useReminderTypes(): string[] {
   const [types, setTypes] = useState<string[]>(typesCache ?? [])
   useEffect(() => {
     if (typesCache) return

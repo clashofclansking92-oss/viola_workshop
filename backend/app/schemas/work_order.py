@@ -18,6 +18,27 @@ from app.schemas.common import (
 )
 
 
+class NextReminderIn(InputModel):
+    """Prossima manutenzione da ricordare. La data è sempre richiesta: i km vengono rilevati
+    solo quando il veicolo torna in officina, quindi da soli non basterebbero."""
+
+    maintenance_type: str = Field(min_length=1, max_length=80)
+    next_date: dt.date
+    interval_months: int | None = Field(default=None, ge=1, le=240)
+    next_mileage: Mileage | None = None
+    interval_km: int | None = Field(default=None, ge=1, le=1_000_000)
+
+
+class NextReminderOut(OutputModel):
+    id: int
+    maintenance_type: str
+    next_date: dt.date | None
+    interval_months: int | None
+    next_mileage: int | None
+    interval_km: int | None
+    status: str
+
+
 class WorkOrderIn(InputModel):
     customer_id: int = Field(gt=0)
     vehicle_id: int = Field(gt=0)
@@ -32,6 +53,8 @@ class WorkOrderIn(InputModel):
     internal_notes: LongText = ""
     status: WorkOrderStatus = "aperto"
     vat_rate: VatRateIn | None = None
+    # Se assente, il promemoria eventualmente collegato resta invariato.
+    next_reminder: NextReminderIn | None = None
 
 
 class TaskIn(InputModel):
@@ -116,4 +139,5 @@ class WorkOrderDetail(WorkOrderListItem):
     parts: list[PartOut]
     other_costs: list[OtherCostOut]
     totals: TotalsOut
+    reminder: NextReminderOut | None
     created_at: dt.datetime

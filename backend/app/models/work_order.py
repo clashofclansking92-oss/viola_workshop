@@ -14,6 +14,7 @@ from app.models.vehicle import Vehicle
 
 if TYPE_CHECKING:
     from app.models.estimate import Estimate
+    from app.models.maintenance import MaintenanceReminder
 
 
 class WorkOrder(TimestampMixin, Base):
@@ -52,6 +53,7 @@ class WorkOrder(TimestampMixin, Base):
     customer: Mapped[Customer] = relationship()
     vehicle: Mapped[Vehicle] = relationship()
     estimate: Mapped[Estimate | None] = relationship(foreign_keys=[estimate_id])
+    reminder: Mapped[MaintenanceReminder | None] = relationship(viewonly=True, uselist=False)
     tasks: Mapped[list[WorkOrderTask]] = relationship(
         back_populates="work_order", cascade="all, delete-orphan", order_by="WorkOrderTask.id"
     )

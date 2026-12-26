@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Index, Integer, String, Text
+from sqlalchemy import Boolean, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -31,6 +31,8 @@ class Customer(TimestampMixin, Base):
     postal_code: Mapped[str] = mapped_column(String(10), nullable=False, default="")
     city: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # Consenso a ricevere promemoria automatici su WhatsApp.
+    whatsapp_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     vehicles: Mapped[list[Vehicle]] = relationship(
         back_populates="customer", order_by="Vehicle.plate", passive_deletes=True

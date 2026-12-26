@@ -14,6 +14,7 @@ import { todayIso } from '../../utils/dates'
 import { formatKm } from '../../utils/format'
 import { intOrNull, splitError, type FieldErrors } from '../../utils/forms'
 import { WORK_ORDER_STATUS, options } from '../../utils/labels'
+import { NextReminderFields, buildNextReminder, initialNextReminder } from './NextReminderFields'
 
 export default function WorkOrderNewPage() {
   const [params] = useSearchParams()
@@ -27,6 +28,7 @@ export default function WorkOrderNewPage() {
   const [mileage, setMileage] = useState('')
   const [complaint, setComplaint] = useState('')
   const [status, setStatus] = useState<WorkOrderStatus>('aperto')
+  const [reminder, setReminder] = useState(() => initialNextReminder())
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -52,9 +54,12 @@ export default function WorkOrderNewPage() {
     }
   }, [params])
 
+  const currentKm = intOrNull(mileage) ?? vehicleKm
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const errs: FieldErrors = {}
+    const next = buildNextReminder(reminder, entryDate, currentKm)
+    const errs: FieldErrors = { ...next.errors }
     if (!customerId) errs.customer_id = 'Seleziona il cliente.'
     if (!vehicleId) errs.vehicle_id = 'Seleziona il veicolo.'
     if (!entryDate) errs.entry_date = 'Indica la data di ingresso.'
@@ -77,6 +82,7 @@ export default function WorkOrderNewPage() {
         internal_notes: '',
         status,
         vat_rate: null,
+        next_reminder: next.data,
       })
       toast.success(`Intervento ${wo.number} creato.`)
       navigate(`/interventi/${wo.id}`, { replace: true })
@@ -149,6 +155,7 @@ export default function WorkOrderNewPage() {
           <FormField label="Richiesta del cliente / difetto lamentato" error={errors.complaint}>
             <Textarea rows={4} value={complaint} onChange={(e) => setComplaint(e.target.value)} />
           </FormField>
+          <NextReminderFields value={reminder} onChange={setReminder} baseDate={entryDate} currentKm={currentKm} errors={errors} />
           <p className="text-xs text-slate-500">
             Lavorazioni, ricambi e altri costi si aggiungono dalla scheda dell'intervento dopo il salvataggio. L'aliquota IVA viene presa dalle impostazioni.
           </p>

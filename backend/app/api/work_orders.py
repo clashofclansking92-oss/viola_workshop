@@ -22,6 +22,7 @@ from app.schemas.work_order import (
 )
 from app.services.numbering import next_number
 from app.services.pdf import work_order_pdf
+from app.services.reminders import sync_work_order_reminder
 from app.services.serializers import work_order_detail, work_order_list_item
 
 router = APIRouter(prefix="/work-orders", tags=["interventi"])
@@ -48,7 +49,7 @@ def _apply(db: DbSession, wo: WorkOrder, data: WorkOrderIn) -> None:
     vehicle = get_or_404(db, Vehicle, data.vehicle_id, "Veicolo non trovato.")
     if vehicle.customer_id != data.customer_id:
         raise bad_request("Il veicolo selezionato non appartiene al cliente.")
-    values = data.model_dump()
+    values = data.model_dump(exclude={"next_reminder"})
     if values["vat_rate"] is None:
         values["vat_rate"] = wo.vat_rate if wo.vat_rate is not None else get_workshop_settings(db).vat_rate
     if values["status"] in ("completato", "consegnato") and values["completion_date"] is None:
@@ -102,6 +103,8 @@ def create_work_order(data: WorkOrderIn, db: DbSession) -> WorkOrderDetail:
     wo = WorkOrder(number=next_number(db, WorkOrder, "OL", data.entry_date.year))
     _apply(db, wo, data)
     db.add(wo)
+    db.flush()
+    sync_work_order_reminder(db, wo, data.next_reminder)
     db.commit()
     return _detail(db, wo.id)
 
@@ -115,6 +118,8 @@ def get_work_order(work_order_id: int, db: DbSession) -> WorkOrderDetail:
 def update_work_order(work_order_id: int, data: WorkOrderIn, db: DbSession) -> WorkOrderDetail:
     wo = get_or_404(db, WorkOrder, work_order_id, NOT_FOUND)
     _apply(db, wo, data)
+    db.flush()
+    sync_work_order_reminder(db, wo, data.next_reminder)
     db.commit()
     return _detail(db, work_order_id)
 

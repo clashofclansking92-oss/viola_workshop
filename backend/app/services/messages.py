@@ -66,17 +66,21 @@ def _signature(ws: WorkshopSettings) -> str:
     return "\n".join(lines)
 
 
-def reminder_draft(r: MaintenanceReminder, ws: WorkshopSettings) -> Draft:
-    v = r.vehicle
+def reminder_due_text(r: MaintenanceReminder) -> str:
     due = []
     if r.next_date:
         due.append(f"entro il {_d(r.next_date)}")
     if r.next_mileage:
         due.append(f"ai {r.next_mileage:,} km".replace(",", "."))
+    return " o ".join(due)
+
+
+def reminder_draft(r: MaintenanceReminder, ws: WorkshopSettings) -> Draft:
+    v = r.vehicle
     text = (
         f"{_greeting(v.customer)}\n\n"
         f"le ricordiamo che per il veicolo {v.description} targato {v.plate} "
-        f"è prevista la manutenzione \"{r.maintenance_type}\" {' o '.join(due)}.\n\n"
+        f"è prevista la manutenzione \"{r.maintenance_type}\" {reminder_due_text(r)}.\n\n"
         "Ci contatti per fissare un appuntamento.\n\n"
         f"{_signature(ws)}"
     )
