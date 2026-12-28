@@ -616,6 +616,23 @@ Verifica della compilazione del frontend (richiede Node.js 22):
 cd frontend; npm install; npm run build
 ```
 
+### Elenco marche e modelli
+
+I suggerimenti di *Marca* e *Modello* nella scheda del veicolo vengono dal database offline
+[@meterapp/vehicle-db](https://github.com/MeterApp/vehicle-db), ridotto alle auto e ai furgoni
+diffusi in Europa. L'elenco è nel file `frontend/src/data/vehicleCatalog.json` e non richiede
+connessione a internet. Dopo un aggiornamento del pacchetto si rigenera con:
+
+```powershell
+cd frontend; npm run gen:vehicles
+```
+
+Vehicle data from @meterapp/vehicle-db, © MeterApp and contributors,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (dati filtrati e normalizzati), which
+includes data from the sources listed in its
+[DATA-LICENSE.md](https://github.com/MeterApp/vehicle-db/blob/main/DATA-LICENSE.md), each under
+its own terms.
+
 ### Struttura del progetto
 
 ```

@@ -3,10 +3,12 @@ import { Button } from '../../components/Button'
 import { CustomerSelect } from '../../components/CustomerSelect'
 import { FormError, FormField, Input, Select, Textarea } from '../../components/Form'
 import { Modal } from '../../components/Modal'
+import { SuggestInput } from '../../components/SuggestInput'
 import { vehiclesService } from '../../services/vehicles'
 import type { VehicleIn, VehicleListItem, VehicleOut } from '../../types'
 import { intOrNull, numToStr, s, splitError, strOrNull, type FieldErrors } from '../../utils/forms'
 import { FUEL_TYPES } from '../../utils/labels'
+import { modelForMake, modelsOf, VEHICLE_MAKES } from '../../utils/vehicleCatalog'
 
 interface Props {
   open: boolean
@@ -136,10 +138,25 @@ export function VehicleFormModal({ open, vehicle, customerId = null, lockCustome
             <Input value={form.plate} onChange={set('plate')} invalid={!!errors.plate} maxLength={20} className="uppercase" />
           </FormField>
           <FormField label="Marca" required error={errors.brand}>
-            <Input value={form.brand} onChange={set('brand')} invalid={!!errors.brand} maxLength={60} />
+            <SuggestInput
+              value={form.brand}
+              options={VEHICLE_MAKES}
+              onChange={(brand) => setForm((f) => ({ ...f, brand }))}
+              onPick={(brand) => setForm((f) => ({ ...f, brand, model: modelForMake(f.model, brand) }))}
+              placeholder="Cerca o scrivi la marca"
+              invalid={!!errors.brand}
+              maxLength={60}
+            />
           </FormField>
           <FormField label="Modello" required error={errors.model}>
-            <Input value={form.model} onChange={set('model')} invalid={!!errors.model} maxLength={60} />
+            <SuggestInput
+              value={form.model}
+              options={modelsOf(form.brand)}
+              onChange={(model) => setForm((f) => ({ ...f, model }))}
+              placeholder={form.brand.trim() ? 'Cerca o scrivi il modello' : 'Scegli prima la marca'}
+              invalid={!!errors.model}
+              maxLength={60}
+            />
           </FormField>
           <FormField label="Versione" error={errors.version}>
             <Input value={form.version} onChange={set('version')} maxLength={100} />
