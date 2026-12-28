@@ -106,7 +106,7 @@ export default function RemindersPage() {
             showNotice
             empty="Nessun promemoria per il filtro selezionato."
             actions={(r) => (
-              <div className="flex justify-end gap-1">
+              <div className="ml-auto flex w-60 flex-wrap justify-end gap-1">
                 {r.status === 'attivo' && (
                   <Button size="sm" variant="success" onClick={() => setCompleting(r)}>
                     Segna come eseguito
