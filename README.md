@@ -331,6 +331,9 @@ la sezione SMTP. Esempio con **Gmail**:
    docker compose up -d
    ```
 
+5. Verificare l'invio con *Promemoria > Prova ora*: spedisce un promemoria di esempio
+   all'indirizzo indicato, mai ai clienti.
+
 Per un altro provider (Aruba, Libero, la casella del proprio dominio...) usare i dati SMTP
 forniti dal provider; per la porta 465 impostare `SMTP_SECURITY=ssl`.
 Se `SMTP_HOST` è vuoto, il pulsante email resta disattivato.

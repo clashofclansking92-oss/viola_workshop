@@ -49,6 +49,10 @@ class MessageOut(BaseModel):
     attachment: str | None
 
 
+class EmailTestIn(InputModel):
+    to: EmailStr
+
+
 class EmailIn(InputModel):
     subject: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=5000)

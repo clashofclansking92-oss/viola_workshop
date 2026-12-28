@@ -1,5 +1,6 @@
 """Testi precompilati (in italiano) per contattare il cliente via email o WhatsApp."""
 
+import datetime as dt
 import re
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -10,6 +11,7 @@ from app.models import (
     Estimate,
     MaintenanceReminder,
     TireSet,
+    Vehicle,
     WorkOrder,
     WorkshopSettings,
 )
@@ -85,6 +87,20 @@ def reminder_draft(r: MaintenanceReminder, ws: WorkshopSettings) -> Draft:
         f"{_signature(ws)}"
     )
     return Draft(v.customer, f"Promemoria manutenzione {v.plate} - {r.maintenance_type}", text)
+
+
+def test_reminder_draft(ws: WorkshopSettings, today: dt.date) -> Draft:
+    """Promemoria di prova: stesso testo di quelli reali, con dati di esempio mai salvati."""
+    vehicle = Vehicle(
+        plate="AB123CD", brand="Fiat", model="Panda",
+        customer=Customer(first_name="Mario", last_name="Rossi"),
+    )  # fmt: skip
+    draft = reminder_draft(
+        MaintenanceReminder(vehicle=vehicle, maintenance_type="Tagliando", next_date=today), ws
+    )
+    draft.subject = f"[PROVA] {draft.subject}"
+    draft.text = f"Questa è un'email di prova con dati di esempio.\n\n{draft.text}"
+    return draft
 
 
 def tire_set_draft(t: TireSet, ws: WorkshopSettings) -> Draft:

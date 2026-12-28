@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response, status
@@ -10,7 +11,7 @@ from app.api.loaders import APPOINTMENT_LOAD, REMINDER_LOAD
 from app.api.work_orders import load_work_order
 from app.core.config import get_settings
 from app.models import Appointment, MaintenanceReminder
-from app.schemas.settings import EmailIn, MessageOut
+from app.schemas.settings import EmailIn, EmailTestIn, MessageOut
 from app.services import messages
 from app.services.email import EmailNotConfigured, EmailSendError, send_email
 from app.services.pdf import estimate_pdf, work_order_pdf
@@ -61,31 +62,47 @@ def get_message(kind: Kind, obj_id: int, db: DbSession) -> MessageOut:
     )
 
 
-@router.post("/{kind}/{obj_id}/email", status_code=status.HTTP_204_NO_CONTENT)
-def send_message_email(kind: Kind, obj_id: int, data: EmailIn, db: DbSession) -> Response:
-    settings = get_settings()
-    if not settings.email_enabled:
-        raise HTTPException(
-            status_code=503,
-            detail="L'invio email non è configurato. Impostare le variabili SMTP nel file .env.",
-        )
-    draft, pdf = _draft(db, kind, obj_id)
-    if not draft.customer.email:
-        raise bad_request("Il cliente non ha un indirizzo email.")
-    attachment = (draft.attachment, pdf) if draft.attachment and pdf else None
+def _not_configured() -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail="L'invio email non è configurato. Impostare le variabili SMTP nel file .env.",
+    )
+
+
+def _send(db: DbSession, to: str, subject: str, text: str, attachment: tuple[str, bytes] | None = None) -> None:
+    """Invia l'email traducendo gli errori SMTP in risposte leggibili."""
     try:
         send_email(
-            settings,
-            to=draft.customer.email,
-            subject=data.subject,
-            text=data.text,
+            get_settings(),
+            to=to,
+            subject=subject,
+            text=text,
             sender_name=get_workshop_settings(db).workshop_name,
             attachment=attachment,
         )
-    except EmailNotConfigured as exc:  # pragma: no cover - già verificato sopra
-        raise HTTPException(status_code=503, detail="Invio email non configurato.") from exc
+    except EmailNotConfigured as exc:
+        raise _not_configured() from exc
     except EmailSendError as exc:
         raise HTTPException(
             status_code=502, detail=f"Invio email non riuscito: {exc}. Verificare le impostazioni SMTP."
         ) from exc
+
+
+@router.post("/email/test", status_code=status.HTTP_204_NO_CONTENT)
+def send_test_email(data: EmailTestIn, db: DbSession) -> Response:
+    """Invia un promemoria di esempio all'indirizzo indicato, per verificare i dati SMTP."""
+    draft = messages.test_reminder_draft(get_workshop_settings(db), dt.date.today())
+    _send(db, data.to, draft.subject, draft.text)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{kind}/{obj_id}/email", status_code=status.HTTP_204_NO_CONTENT)
+def send_message_email(kind: Kind, obj_id: int, data: EmailIn, db: DbSession) -> Response:
+    if not get_settings().email_enabled:
+        raise _not_configured()
+    draft, pdf = _draft(db, kind, obj_id)
+    if not draft.customer.email:
+        raise bad_request("Il cliente non ha un indirizzo email.")
+    attachment = (draft.attachment, pdf) if draft.attachment and pdf else None
+    _send(db, draft.customer.email, data.subject, data.text, attachment)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -10,6 +10,7 @@ import { useToast } from '../../hooks/useToast'
 import { remindersService } from '../../services/reminders'
 import type { DueStatus, ReminderOut } from '../../types'
 import { CompleteReminderModal, ReminderFormModal } from './ReminderModals'
+import { TestEmailModal } from './TestEmailModal'
 
 type Filter = '' | DueStatus
 
@@ -28,6 +29,7 @@ export default function RemindersPage() {
   const [form, setForm] = useState<{ open: boolean; reminder: ReminderOut | null; vehicleId: number | null }>({ open: false, reminder: null, vehicleId: null })
   const [completing, setCompleting] = useState<ReminderOut | null>(null)
   const [deleting, setDeleting] = useState<ReminderOut | null>(null)
+  const [testingEmail, setTestingEmail] = useState(false)
   const [contact, setContact] = useState<ReminderOut | null>(null)
 
   const { data, loading, error, reload } = useData(
@@ -48,7 +50,17 @@ export default function RemindersPage() {
 
   return (
     <>
-      <PageHeader title="Promemoria manutenzione" actions={<Button onClick={() => setForm({ open: true, reminder: null, vehicleId: null })}>Nuovo promemoria</Button>} />
+      <PageHeader
+        title="Promemoria manutenzione"
+        actions={
+          <>
+            <Button variant="secondary" title="Invia un'email di prova" onClick={() => setTestingEmail(true)}>
+              Prova ora
+            </Button>
+            <Button onClick={() => setForm({ open: true, reminder: null, vehicleId: null })}>Nuovo promemoria</Button>
+          </>
+        }
+      />
       <Card padded={false}>
         <div className="flex flex-wrap gap-1 border-b border-slate-200 p-3">
           {FILTERS.map((f) => (
@@ -106,6 +118,7 @@ export default function RemindersPage() {
         }}
       />
       <CompleteReminderModal reminder={completing} onClose={() => setCompleting(null)} onCompleted={() => reload()} />
+      {testingEmail && <TestEmailModal onClose={() => setTestingEmail(false)} />}
       {contact && <ContactCustomerModal open kind="reminder" id={contact.id} onClose={() => setContact(null)} />}
       <ConfirmDialog
         open={!!deleting}
