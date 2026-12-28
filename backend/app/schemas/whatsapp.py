@@ -36,7 +36,9 @@ class WhatsAppSettingsOut(OutputModel):
     tire_summer_day: int
     tire_summer_month: int
     configured: bool = False
+    email_configured: bool = False
     customers_with_consent: int = 0
+    customers_with_email_consent: int = 0
 
 
 class WhatsAppTestIn(InputModel):
@@ -47,7 +49,10 @@ class WhatsAppMessageOut(OutputModel):
     id: int
     kind: str
     status: str
+    channel: str
+    manual: bool
     phone: str
+    email: str
     error: str
     attempted_at: dt.datetime
     customer_name: str | None

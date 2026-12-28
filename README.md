@@ -258,11 +258,35 @@ servizio a pagamento; è sufficiente aver effettuato l'accesso a WhatsApp sul PC
 Ai numeri salvati senza prefisso internazionale viene aggiunto il prefisso
 `DEFAULT_PHONE_PREFIX` (predefinito `39`, Italia).
 
+### Promemoria automatici
+
+Il programma può inviare **da solo** i promemoria di manutenzione, **7 giorni prima** della
+scadenza: su **WhatsApp** se è configurato e il cliente ha dato il consenso, altrimenti via
+**email** (anche quando WhatsApp rifiuta il messaggio). Per attivarli:
+
+1. Configurare almeno un canale: *WhatsApp automatico* o *Email* (vedi sotto).
+2. In *Impostazioni > Promemoria automatici* spuntare *Invia i promemoria di manutenzione*.
+   Qui si cambiano anche i giorni di anticipo.
+3. Nella scheda di ogni cliente spuntare il **consenso** WhatsApp e/o email, dopo averlo ottenuto.
+   Senza consenso non parte nulla.
+
+La colonna **Avviso al cliente** della pagina *Promemoria* mostra la data di invio e lo stato:
+
+| Stato | Significato |
+|---|---|
+| **Programmato** | Partirà nella data indicata. |
+| **Inviato** | Accettato da WhatsApp o dal provider email (la consegna non viene verificata). |
+| **Invio non riuscito** | Sotto è indicato il motivo. Viene ritentato, fino a 3 volte se il messaggio è rifiutato. |
+| **Esito incerto** | La connessione è caduta durante l'invio: non viene ripetuto, contattare il cliente a mano. |
+| **Inviato manualmente** | Inviato con *Contatta*: sostituisce l'avviso automatico di quella scadenza. Per WhatsApp viene registrato all'apertura della chat. |
+| **Bloccato** | Fermato con *Blocca invio*, oppure manca il consenso, un recapito o la configurazione. |
+| **Da inviare di nuovo** | La scadenza è passata e dopo il primo avviso il veicolo non ha avuto interventi: parte un secondo e ultimo avviso, almeno 7 giorni dopo il primo. |
+
 ### WhatsApp automatico - facoltativo
 
-Il programma può inviare **da solo** i promemoria di manutenzione (14 giorni prima) e l'avviso
-del cambio gomme (10 ottobre a chi ha le estive montate, 10 aprile a chi ha le invernali).
-Giorni e date si cambiano in *Impostazioni > Promemoria automatici WhatsApp*.
+Oltre ai promemoria di manutenzione, su WhatsApp può partire l'avviso del cambio gomme
+(10 ottobre a chi ha le estive montate, 10 aprile a chi ha le invernali).
+Le date si cambiano in *Impostazioni > Promemoria automatici*.
 
 L'app WhatsApp Business da sola non permette l'invio automatico: serve **WhatsApp Cloud API**
 di Meta. Ogni messaggio ha un costo stabilito da Meta.
@@ -305,7 +329,7 @@ Come funziona:
 - Per le manutenzioni a km conta l'ultimo chilometraggio registrato (avviso da 1.000 km prima).
 - Se il veicolo ha un intervento aperto, il promemoria di manutenzione è rimandato.
 - Per il cambio gomme sono avvisati solo i veicoli con le gomme montate registrate in *Gomme*.
-- Ogni avviso parte **una sola volta**. Un messaggio rifiutato viene ritentato fino a 3 volte; se
+- Lo stesso avviso non parte mai due volte. Un messaggio rifiutato viene ritentato fino a 3 volte; se
   l'esito è incerto non viene ripetuto: contattare il cliente a mano.
 - *Ultimi messaggi* mostra gli invii. «Inviato» significa accettato da WhatsApp, non consegnato.
 

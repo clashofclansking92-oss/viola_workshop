@@ -15,6 +15,7 @@ from app.schemas.settings import EmailIn, EmailTestIn, MessageOut
 from app.services import messages
 from app.services.email import EmailNotConfigured, EmailSendError, send_email
 from app.services.pdf import estimate_pdf, work_order_pdf
+from app.services.reminder_notices import record_manual
 
 router = APIRouter(prefix="/notifications", tags=["notifiche"])
 
@@ -105,4 +106,7 @@ def send_message_email(kind: Kind, obj_id: int, data: EmailIn, db: DbSession) ->
         raise bad_request("Il cliente non ha un indirizzo email.")
     attachment = (draft.attachment, pdf) if draft.attachment and pdf else None
     _send(db, draft.customer.email, data.subject, data.text, attachment)
+    if kind == "reminder":
+        reminder = _one(db, MaintenanceReminder, REMINDER_LOAD, obj_id, "Promemoria non trovato.")
+        record_manual(db, reminder, "email", get_workshop_settings(db), get_settings())
     return Response(status_code=status.HTTP_204_NO_CONTENT)

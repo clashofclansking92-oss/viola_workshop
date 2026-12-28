@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { Card, ErrorBox, Loading, PageHeader } from '../../components/Common'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -7,6 +7,7 @@ import { ContactCustomerModal } from '../../components/ContactCustomerModal'
 import { ReminderTable } from '../../components/Tables'
 import { useData } from '../../hooks/useData'
 import { useToast } from '../../hooks/useToast'
+import { errorMessage } from '../../services/api'
 import { remindersService } from '../../services/reminders'
 import type { DueStatus, ReminderOut } from '../../types'
 import { CompleteReminderModal, ReminderFormModal } from './ReminderModals'
@@ -48,6 +49,16 @@ export default function RemindersPage() {
     }
   }, [])
 
+  const toggleBlock = async (r: ReminderOut) => {
+    try {
+      await remindersService.setBlocked(r.id, !r.notice?.blocked)
+      toast.success(r.notice?.blocked ? 'Avviso automatico sbloccato.' : 'Avviso automatico bloccato.')
+      reload()
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -61,6 +72,15 @@ export default function RemindersPage() {
           </>
         }
       />
+      {data?.some((r) => r.notice?.status === 'disattivato') && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          L'invio automatico dei promemoria è disattivato: i clienti non vengono avvisati.{' '}
+          <Link to="/impostazioni" className="link">
+            Attivalo nelle Impostazioni
+          </Link>
+          .
+        </p>
+      )}
       <Card padded={false}>
         <div className="flex flex-wrap gap-1 border-b border-slate-200 p-3">
           {FILTERS.map((f) => (
@@ -83,6 +103,7 @@ export default function RemindersPage() {
         {data && (
           <ReminderTable
             items={data}
+            showNotice
             empty="Nessun promemoria per il filtro selezionato."
             actions={(r) => (
               <div className="flex justify-end gap-1">
@@ -94,6 +115,11 @@ export default function RemindersPage() {
                 <Button size="sm" variant="secondary" onClick={() => setContact(r)}>
                   Contatta
                 </Button>
+                {r.status === 'attivo' && (
+                  <Button size="sm" variant="ghost" title="Avviso automatico al cliente" onClick={() => toggleBlock(r)}>
+                    {r.notice?.blocked ? 'Sblocca invio' : 'Blocca invio'}
+                  </Button>
+                )}
                 <Button size="sm" variant="ghost" onClick={() => setForm({ open: true, reminder: r, vehicleId: null })}>
                   Modifica
                 </Button>
@@ -119,7 +145,7 @@ export default function RemindersPage() {
       />
       <CompleteReminderModal reminder={completing} onClose={() => setCompleting(null)} onCompleted={() => reload()} />
       {testingEmail && <TestEmailModal onClose={() => setTestingEmail(false)} />}
-      {contact && <ContactCustomerModal open kind="reminder" id={contact.id} onClose={() => setContact(null)} />}
+      {contact && <ContactCustomerModal open kind="reminder" id={contact.id} onClose={() => setContact(null)} onSent={reload} />}
       <ConfirmDialog
         open={!!deleting}
         title="Elimina promemoria"

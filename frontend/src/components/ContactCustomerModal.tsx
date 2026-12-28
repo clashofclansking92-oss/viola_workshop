@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { errorMessage } from '../services/api'
 import { notificationsService } from '../services/notifications'
+import { remindersService } from '../services/reminders'
 import { useToast } from '../hooks/useToast'
 import type { MessageOut, NotificationKind } from '../types'
 import { Button } from './Button'
@@ -13,10 +14,12 @@ interface ContactCustomerModalProps {
   kind: NotificationKind
   id: number
   onClose: () => void
+  /** Chiamata dopo l'invio di un'email o l'apertura di WhatsApp. */
+  onSent?: () => void
 }
 
 /** Finestra "Contatta cliente": invio email tramite server o apertura di WhatsApp nel browser. */
-export function ContactCustomerModal({ open, kind, id, onClose }: ContactCustomerModalProps) {
+export function ContactCustomerModal({ open, kind, id, onClose, onSent }: ContactCustomerModalProps) {
   const toast = useToast()
   const [msg, setMsg] = useState<MessageOut | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -59,6 +62,7 @@ export function ContactCustomerModal({ open, kind, id, onClose }: ContactCustome
     try {
       await notificationsService.sendEmail(kind, id, subject.trim(), text.trim())
       toast.success(`Email inviata a ${msg?.email}`)
+      onSent?.()
       onClose()
     } catch (e) {
       setSendError(errorMessage(e))
@@ -67,10 +71,17 @@ export function ContactCustomerModal({ open, kind, id, onClose }: ContactCustome
     }
   }
 
-  const openWhatsapp = () => {
+  const openWhatsapp = async () => {
     if (!msg?.whatsapp_phone) return
     const url = `https://wa.me/${msg.whatsapp_phone}?text=${encodeURIComponent(text)}`
     window.open(url, '_blank', 'noopener,noreferrer')
+    if (kind !== 'reminder') return
+    try {
+      await remindersService.whatsappOpened(id)
+      onSent?.()
+    } catch (e) {
+      setSendError(`Invio manuale non registrato: ${errorMessage(e)}`)
+    }
   }
 
   return (

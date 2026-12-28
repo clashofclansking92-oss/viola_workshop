@@ -77,12 +77,12 @@ def reminder_due_text(r: MaintenanceReminder) -> str:
     return " o ".join(due)
 
 
-def reminder_draft(r: MaintenanceReminder, ws: WorkshopSettings) -> Draft:
+def reminder_draft(r: MaintenanceReminder, ws: WorkshopSettings, due: str | None = None) -> Draft:
     v = r.vehicle
     text = (
         f"{_greeting(v.customer)}\n\n"
         f"le ricordiamo che per il veicolo {v.description} targato {v.plate} "
-        f"è prevista la manutenzione \"{r.maintenance_type}\" {reminder_due_text(r)}.\n\n"
+        f"è prevista la manutenzione \"{r.maintenance_type}\" {due or reminder_due_text(r)}.\n\n"
         "Ci contatti per fissare un appuntamento.\n\n"
         f"{_signature(ws)}"
     )

@@ -1,4 +1,5 @@
 import datetime as dt
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -23,6 +24,26 @@ class ReminderIn(InputModel):
         return self
 
 
+class NoticeOut(OutputModel):
+    """Stato dell'avviso al cliente (vedi services/reminder_notices.py)."""
+
+    status: str
+    reason: str
+    send_date: dt.date | None
+    channel: str | None
+    sent_at: dt.datetime | None
+    error: str
+    blocked: bool
+
+
+class BlockIn(InputModel):
+    blocked: bool
+
+
+class ManualNoticeIn(InputModel):
+    channel: Literal["whatsapp"]
+
+
 class ReminderOut(OutputModel):
     id: int
     vehicle_id: int
@@ -38,6 +59,7 @@ class ReminderOut(OutputModel):
     due_status: str
     vehicle: VehicleRef
     customer: CustomerRef
+    notice: NoticeOut | None = None
 
 
 class ReminderCompleteIn(InputModel):

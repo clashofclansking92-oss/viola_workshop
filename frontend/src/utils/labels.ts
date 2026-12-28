@@ -5,6 +5,7 @@ import type {
   DueStatus,
   EstimateItemType,
   EstimateStatus,
+  NoticeStatus,
   ReminderStatus,
   TaskStatus,
   TireRemovedAction,
@@ -48,6 +49,18 @@ export const ESTIMATE_STATUS: Record<EstimateStatus, StatusDef> = {
   in_attesa: { label: 'In attesa di approvazione', color: 'amber' },
   approvato: { label: 'Approvato', color: 'green' },
   rifiutato: { label: 'Rifiutato', color: 'red' },
+}
+
+export const NOTICE_STATUS: Record<NoticeStatus, StatusDef> = {
+  programmato: { label: 'Programmato', color: 'blue' },
+  inviato: { label: 'Inviato', color: 'green' },
+  inviato_manuale: { label: 'Inviato manualmente', color: 'teal' },
+  errore: { label: 'Invio non riuscito', color: 'red' },
+  in_invio: { label: 'Esito incerto', color: 'amber' },
+  bloccato: { label: 'Bloccato', color: 'slate' },
+  da_reinviare: { label: 'Da inviare di nuovo', color: 'orange' },
+  disattivato: { label: 'Automatico disattivato', color: 'slate' },
+  non_previsto: { label: 'Non previsto', color: 'slate' },
 }
 
 export const DUE_STATUS: Record<DueStatus, StatusDef> = {

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import Date, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -34,6 +34,8 @@ class MaintenanceReminder(TimestampMixin, Base):
     interval_km: Mapped[int | None] = mapped_column(Integer)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="attivo")
+    # Avviso automatico al cliente bloccato dall'officina.
+    auto_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     vehicle: Mapped[Vehicle] = relationship()
 

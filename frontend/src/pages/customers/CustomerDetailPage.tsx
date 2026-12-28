@@ -85,6 +85,7 @@ export default function CustomerDetailPage() {
             <InfoRow label="Codice fiscale / P. IVA">{c.tax_code}</InfoRow>
             <InfoRow label="Telefono">{c.phone ? <a href={`tel:${c.phone}`} className="link">{c.phone}</a> : null}</InfoRow>
             <InfoRow label="Promemoria WhatsApp">{c.whatsapp_consent ? 'Consenso dato' : 'Nessun consenso'}</InfoRow>
+            <InfoRow label="Promemoria email">{c.email_consent ? 'Consenso dato' : 'Nessun consenso'}</InfoRow>
             <InfoRow label="Email">{c.email ? <a href={`mailto:${c.email}`} className="link">{c.email}</a> : null}</InfoRow>
             <InfoRow label="Indirizzo">{[c.address, [c.postal_code, c.city].filter(Boolean).join(' ')].filter(Boolean).join('\n')}</InfoRow>
             <InfoRow label="Note">{c.notes}</InfoRow>

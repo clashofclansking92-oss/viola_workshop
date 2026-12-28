@@ -1,7 +1,6 @@
-import logging
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-
+import logging
+from collections.abc import AsyncGenerator
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,10 +31,10 @@ logger = logging.getLogger("officina")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Avvia i promemoria automatici solo se WhatsApp è configurato nel file .env."""
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    """Avvia i promemoria automatici solo se WhatsApp o email sono configurati nel file .env."""
     scheduler = None
-    if get_settings().whatsapp_configured:
+    if get_settings().whatsapp_configured or get_settings().email_enabled:
         scheduler = Scheduler(get_settings(), SessionLocal)
         scheduler.start()
     yield

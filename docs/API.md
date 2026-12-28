@@ -46,7 +46,7 @@ Totals       { labor, parts, other, subtotal, vat_rate, vat, total }   // string
 ## Clienti
 
 ```
-CustomerIn  { first_name*, last_name*, company_name?, tax_code?, phone, email, address, postal_code, city, notes, whatsapp_consent }
+CustomerIn  { first_name*, last_name*, company_name?, tax_code?, phone, email, address, postal_code, city, notes, whatsapp_consent, email_consent }
 CustomerOut { id, ...CustomerIn, display_name, created_at }
 CustomerDetail = CustomerOut + { vehicles: VehicleOut[] }
 ```

@@ -1,4 +1,4 @@
-"""Promemoria automatici su WhatsApp: manutenzioni in scadenza e cambio gomme stagionale."""
+"""Invio automatico: manutenzioni in scadenza (WhatsApp, in alternativa email) e cambio gomme."""
 
 import datetime as dt
 import logging
@@ -17,13 +17,12 @@ from app.models import (
     TireSet,
     Vehicle,
     WhatsAppMessage,
-    WorkOrder,
     WorkshopSettings,
 )
-from app.models.enums import WORK_ORDER_OPEN_STATUSES
 from app.services import whatsapp
-from app.services.messages import reminder_due_text, whatsapp_phone
-from app.services.reminders import DUE_SOON_KM
+from app.services.email import EmailRejected, EmailSendError, EmailUncertain, send_email
+from app.services.messages import reminder_draft, reminder_due_text, whatsapp_phone
+from app.services.reminder_notices import contacts, load_notices
 
 logger = logging.getLogger("officina.whatsapp")
 
@@ -31,10 +30,9 @@ SEND_FROM_HOUR = 9
 SEND_TO_HOUR = 19
 CHECK_EVERY_SECONDS = 15 * 60
 TIRE_CATCH_UP_DAYS = 14
-# Non si avvisa per manutenzioni scadute da troppo tempo (es. alla prima attivazione).
-REMINDER_MAX_LATE_DAYS = 30
 MAX_ATTEMPTS = 3
 RETRY_AFTER = dt.timedelta(hours=4)
+OPT_OUT = "Se non desidera più ricevere questi promemoria, ci avvisi rispondendo a questa email."
 
 
 @dataclass
@@ -45,6 +43,10 @@ class Outgoing:
     vehicle: Vehicle
     template: str
     params: list[str]
+    phone: str = ""
+    email: str = ""
+    subject: str = ""
+    text: str = ""
 
 
 def workshop_contact(ws: WorkshopSettings) -> str:
@@ -56,39 +58,34 @@ def _customer_name(c: Customer) -> str:
 
 
 def due_reminders(db: Session, ws: WorkshopSettings, settings: Settings, today: dt.date) -> Iterator[Outgoing]:
-    in_shop = select(WorkOrder.vehicle_id).where(WorkOrder.status.in_(WORK_ORDER_OPEN_STATUSES))
     rows = db.scalars(
         select(MaintenanceReminder)
-        .join(MaintenanceReminder.vehicle)
-        .join(Vehicle.customer)
         .options(joinedload(MaintenanceReminder.vehicle).joinedload(Vehicle.customer))
-        .where(
-            MaintenanceReminder.status == "attivo",
-            Customer.whatsapp_consent.is_(True),
-            Customer.phone != "",
-            # Con il veicolo già in officina l'avviso è rimandato.
-            MaintenanceReminder.vehicle_id.not_in(in_shop),
-        )
+        .where(MaintenanceReminder.status == "attivo")
         .order_by(MaintenanceReminder.id)
     ).all()
+    notices = load_notices(db, rows, ws, settings, today)
     for r in rows:
-        if r.next_date and r.next_date < today - dt.timedelta(days=REMINDER_MAX_LATE_DAYS):
-            continue
-        by_date = r.next_date and r.next_date <= today + dt.timedelta(days=ws.wa_days_before)
-        by_km = r.next_mileage and r.vehicle.mileage >= r.next_mileage - DUE_SOON_KM
-        if not (by_date or by_km):
+        if not notices[r.id].due:
             continue
         v = r.vehicle
+        overdue = r.next_date and r.next_date < today
+        due = f"(scaduta il {r.next_date:%d/%m/%Y})" if overdue else reminder_due_text(r)
+        phone, email = contacts(v.customer, settings)
+        draft = reminder_draft(r, ws, due)
         yield Outgoing(
-            # Se la scadenza viene riprogrammata la chiave cambia e il nuovo avviso può partire.
-            key=f"reminder:{r.id}:{r.next_date}:{r.next_mileage}",
+            key=notices[r.id].key,
             kind="reminder",
             customer=v.customer,
             vehicle=v,
+            phone=phone,
+            email=email,
+            subject=draft.subject,
+            text=f"{draft.text}\n\n{OPT_OUT}",
             template=settings.whatsapp_template_reminder,
             params=[
                 _customer_name(v.customer), v.description, v.plate,
-                r.maintenance_type, reminder_due_text(r), workshop_contact(ws),
+                r.maintenance_type, due, workshop_contact(ws),
             ],
         )  # fmt: skip
 
@@ -131,6 +128,7 @@ def due_tire_changes(db: Session, ws: WorkshopSettings, settings: Settings, toda
                 kind="tires",
                 customer=v.customer,
                 vehicle=v,
+                phone=whatsapp_phone(v.customer.phone, settings.default_phone_prefix) or "",
                 template=settings.whatsapp_template_tires,
                 params=[
                     _customer_name(v.customer), f"gomme {season}", v.description, v.plate,
@@ -139,13 +137,13 @@ def due_tire_changes(db: Session, ws: WorkshopSettings, settings: Settings, toda
             )  # fmt: skip
 
 
-def _claim(db: Session, item: Outgoing, phone: str, now: dt.datetime) -> WhatsAppMessage | None:
+def _claim(db: Session, item: Outgoing, now: dt.datetime) -> WhatsAppMessage | None:
     """Prenota l'invio nel database; None se già inviato, in corso o da non ritentare ora."""
     row = db.scalar(select(WhatsAppMessage).where(WhatsAppMessage.dedupe_key == item.key))
     if row is None:
         row = WhatsAppMessage(
             dedupe_key=item.key, kind=item.kind, customer_id=item.customer.id,
-            vehicle_id=item.vehicle.id, phone=phone, status="in_invio", attempts=1, attempted_at=now,
+            vehicle_id=item.vehicle.id, phone=item.phone, email=item.email, status="in_invio", attempts=1, attempted_at=now,
         )  # fmt: skip
         db.add(row)
         try:
@@ -162,7 +160,10 @@ def _claim(db: Session, item: Outgoing, phone: str, now: dt.datetime) -> WhatsAp
             WhatsAppMessage.attempts < MAX_ATTEMPTS,
             WhatsAppMessage.attempted_at <= now - RETRY_AFTER,
         )
-        .values(status="in_invio", attempts=WhatsAppMessage.attempts + 1, attempted_at=now, phone=phone)
+        .values(
+            status="in_invio", attempts=WhatsAppMessage.attempts + 1, attempted_at=now,
+            phone=item.phone, email=item.email,
+        )
         .execution_options(synchronize_session=False)
     )
     db.commit()
@@ -172,47 +173,90 @@ def _claim(db: Session, item: Outgoing, phone: str, now: dt.datetime) -> WhatsAp
     return row
 
 
-def deliver(db: Session, settings: Settings, row: WhatsAppMessage, template: str, params: list[str]) -> None:
-    """Invia un messaggio già prenotato e ne registra l'esito.
+def deliver(
+    db: Session,
+    settings: Settings,
+    row: WhatsAppMessage,
+    template: str,
+    params: list[str],
+    subject: str = "",
+    text: str = "",
+    down: dict[str, str] | None = None,
+) -> None:
+    """Invia un messaggio già prenotato e ne registra l'esito: prima WhatsApp, poi email.
 
-    Rilancia WhatsAppUnavailable per i problemi generali, senza consumare un tentativo.
+    `down` raccoglie i canali con un problema generale (rete, credenziali): per gli altri
+    messaggi dello stesso giro non vengono riprovati. Un problema generale non consuma tentativi.
+    Se l'esito è incerto non si passa all'altro canale: il cliente riceverebbe due avvisi.
     """
-    try:
-        row.wa_message_id = whatsapp.send_template(settings, row.phone, template, params)
-        row.status, row.error = "inviato", ""
-    except whatsapp.WhatsAppUncertain as exc:
-        row.error = f"{exc}. Esito incerto: non verrà ritentato."
-    except whatsapp.WhatsAppUnavailable as exc:
-        row.status, row.error, row.attempts = "errore", str(exc), row.attempts - 1
+    down = {} if down is None else down
+    errors: list[str] = []
+    rejected = False
+
+    def finish(status: str, error: str = "") -> None:
+        row.status, row.error = status, error
         db.commit()
-        raise
-    except whatsapp.WhatsAppError as exc:
-        row.status, row.error = "errore", str(exc)
-    db.commit()
+
+    if row.phone:
+        row.channel = "whatsapp"
+        try:
+            if "whatsapp" in down:
+                raise whatsapp.WhatsAppUnavailable(down["whatsapp"])
+            row.wa_message_id = whatsapp.send_template(settings, row.phone, template, params)
+            return finish("inviato")
+        except whatsapp.WhatsAppUncertain as exc:
+            return finish("in_invio", f"{exc}. Esito incerto: non verrà ritentato.")
+        except whatsapp.WhatsAppUnavailable as exc:
+            down["whatsapp"] = str(exc)
+            errors.append(f"WhatsApp: {exc}")
+        except whatsapp.WhatsAppError as exc:
+            rejected = True
+            errors.append(f"WhatsApp: {exc}")
+
+    if row.email:
+        row.channel = "email"
+        db.commit()
+        try:
+            if "email" in down:
+                raise EmailSendError(down["email"])
+            ws = db.get(WorkshopSettings, 1)
+            send_email(settings, row.email, subject, text, sender_name=ws.workshop_name if ws else "")
+            return finish("inviato", "; ".join(errors))
+        except EmailUncertain as exc:
+            return finish("in_invio", f"Email: {exc}. Esito incerto: non verrà ritentato.")
+        except EmailRejected as exc:
+            rejected = True
+            errors.append(f"Email: {exc}")
+        except EmailSendError as exc:
+            down["email"] = str(exc)
+            errors.append(f"Email: {exc}")
+
+    if not rejected:
+        row.attempts -= 1
+    finish("errore", "; ".join(errors))
 
 
 def run_once(db: Session, settings: Settings, now: dt.datetime) -> int:
     """Invia gli avvisi dovuti. `now` è l'ora locale con fuso orario. Restituisce gli inviati."""
     ws = db.get(WorkshopSettings, 1)
-    if ws is None or not settings.whatsapp_configured or not SEND_FROM_HOUR <= now.hour < SEND_TO_HOUR:
+    enabled = settings.whatsapp_configured or settings.email_enabled
+    if ws is None or not enabled or not SEND_FROM_HOUR <= now.hour < SEND_TO_HOUR:
         return 0
     items: list[Outgoing] = []
     if ws.wa_auto_reminders:
         items += due_reminders(db, ws, settings, now.date())
-    if ws.wa_auto_tires:
+    if ws.wa_auto_tires and settings.whatsapp_configured:
         items += due_tire_changes(db, ws, settings, now.date())
     sent = 0
+    down: dict[str, str] = {}
     for item in items:
-        phone = whatsapp_phone(item.customer.phone, settings.default_phone_prefix)
-        row = _claim(db, item, phone, now) if phone else None
+        row = _claim(db, item, now) if item.phone or item.email else None
         if row is None:
             continue
-        try:
-            deliver(db, settings, row, item.template, item.params)
-        except whatsapp.WhatsAppUnavailable as exc:
-            logger.warning("Invio WhatsApp sospeso: %s", exc)
-            break
+        deliver(db, settings, row, item.template, item.params, item.subject, item.text, down)
         sent += row.status == "inviato"
+    for channel, error in down.items():
+        logger.warning("Invio %s sospeso: %s", channel, error)
     return sent
 
 
@@ -237,8 +281,8 @@ class Scheduler:
                 with self._session_factory() as db:
                     sent = run_once(db, self._settings, dt.datetime.now().astimezone())
                 if sent:
-                    logger.info("Messaggi WhatsApp inviati: %s", sent)
+                    logger.info("Avvisi inviati ai clienti: %s", sent)
             except Exception:
                 # Un errore non deve fermare i controlli successivi.
-                logger.exception("Errore nell'invio automatico WhatsApp")
+                logger.exception("Errore nell'invio automatico degli avvisi")
             self._stop.wait(CHECK_EVERY_SECONDS)

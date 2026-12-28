@@ -25,6 +25,7 @@ const empty = {
   city: '',
   notes: '',
   whatsapp_consent: false,
+  email_consent: false,
 }
 
 type FormState = typeof empty
@@ -53,6 +54,7 @@ export function CustomerFormModal({ open, customer, onClose, onSaved }: Props) {
             city: s(customer.city),
             notes: s(customer.notes),
             whatsapp_consent: customer.whatsapp_consent,
+            email_consent: customer.email_consent,
           }
         : empty,
     )
@@ -81,6 +83,7 @@ export function CustomerFormModal({ open, customer, onClose, onSaved }: Props) {
       city: form.city.trim(),
       notes: form.notes.trim(),
       whatsapp_consent: form.whatsapp_consent,
+      email_consent: form.email_consent,
     }
     setBusy(true)
     setFormError(null)
@@ -143,11 +146,16 @@ export function CustomerFormModal({ open, customer, onClose, onSaved }: Props) {
           <FormField label="Città" error={errors.city}>
             <Input value={form.city} onChange={set('city')} maxLength={100} />
           </FormField>
-          <div className="sm:col-span-2">
+          <div className="flex flex-col gap-2 sm:col-span-2">
             <Checkbox
               label="Il cliente acconsente a ricevere promemoria automatici su WhatsApp"
               checked={form.whatsapp_consent}
               onChange={(e) => setForm((f) => ({ ...f, whatsapp_consent: e.target.checked }))}
+            />
+            <Checkbox
+              label="Il cliente acconsente a ricevere promemoria automatici via email"
+              checked={form.email_consent}
+              onChange={(e) => setForm((f) => ({ ...f, email_consent: e.target.checked }))}
             />
           </div>
           <FormField label="Note" error={errors.notes} className="sm:col-span-2">

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import type { AppointmentStatus, DueStatus, EstimateStatus, ReminderStatus, TaskStatus, TireSeason, TireStatus, WorkOrderStatus } from '../types'
+import type { AppointmentStatus, DueStatus, EstimateStatus, NoticeStatus, ReminderStatus, TaskStatus, TireSeason, TireStatus, WorkOrderStatus } from '../types'
 import {
   APPOINTMENT_STATUS,
   DUE_STATUS,
   ESTIMATE_STATUS,
+  NOTICE_STATUS,
   REMINDER_STATUS,
   TASK_STATUS,
   TIRE_SEASON,
@@ -38,6 +39,7 @@ type StatusBadgeProps =
   | { kind: 'task'; status: TaskStatus }
   | { kind: 'estimate'; status: EstimateStatus }
   | { kind: 'due'; status: DueStatus }
+  | { kind: 'notice'; status: NoticeStatus }
   | { kind: 'reminder'; status: ReminderStatus }
   | { kind: 'tire_season'; status: TireSeason }
   | { kind: 'tire'; status: TireStatus }
@@ -48,6 +50,7 @@ const MAPS = {
   task: TASK_STATUS,
   estimate: ESTIMATE_STATUS,
   due: DUE_STATUS,
+  notice: NOTICE_STATUS,
   reminder: REMINDER_STATUS,
   tire_season: TIRE_SEASON,
   tire: TIRE_STATUS,

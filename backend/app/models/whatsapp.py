@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -12,7 +12,7 @@ from app.models.vehicle import Vehicle
 
 
 class WhatsAppMessage(TimestampMixin, Base):
-    """Registro dei messaggi WhatsApp automatici.
+    """Registro degli avvisi ai clienti (WhatsApp o email), automatici e manuali.
 
     La riga viene salvata PRIMA dell'invio: la chiave univoca impedisce che lo stesso
     avviso parta due volte, anche dopo un riavvio.
@@ -30,7 +30,11 @@ class WhatsAppMessage(TimestampMixin, Base):
     vehicle_id: Mapped[int | None] = mapped_column(
         ForeignKey("vehicles.id", ondelete="SET NULL"), index=True
     )
-    phone: Mapped[str] = mapped_column(String(50), nullable=False)
+    # Ultimo canale usato: whatsapp oppure email.
+    channel: Mapped[str] = mapped_column(String(10), nullable=False, default="whatsapp")
+    phone: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    email: Mapped[str] = mapped_column(String(150), nullable=False, default="")
+    manual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # in_invio = esito sconosciuto (invio in corso o interrotto): non viene mai ritentato.
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="in_invio")
     error: Mapped[str] = mapped_column(Text, nullable=False, default="")

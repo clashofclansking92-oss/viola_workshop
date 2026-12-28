@@ -1,4 +1,4 @@
-"""Invio automatico su WhatsApp: impostazioni, messaggio di prova e registro."""
+"""Invio automatico su WhatsApp ed email: impostazioni, messaggio di prova e registro."""
 
 import datetime as dt
 import uuid
@@ -18,7 +18,6 @@ from app.schemas.whatsapp import (
 )
 from app.services.auto_messages import deliver, workshop_contact
 from app.services.messages import whatsapp_phone
-from app.services.whatsapp import WhatsAppUnavailable
 
 router = APIRouter(prefix="/whatsapp", tags=["whatsapp"])
 
@@ -28,7 +27,10 @@ def _message_out(m: WhatsAppMessage) -> WhatsAppMessageOut:
         id=m.id,
         kind=m.kind,
         status=m.status,
+        channel=m.channel,
+        manual=m.manual,
         phone=m.phone,
+        email=m.email,
         error=m.error,
         attempted_at=m.attempted_at,
         customer_name=m.customer.display_name if m.customer else None,
@@ -39,8 +41,12 @@ def _message_out(m: WhatsAppMessage) -> WhatsAppMessageOut:
 def _settings_out(db: DbSession) -> WhatsAppSettingsOut:
     out = WhatsAppSettingsOut.model_validate(get_workshop_settings(db))
     out.configured = get_settings().whatsapp_configured
+    out.email_configured = get_settings().email_enabled
     out.customers_with_consent = db.scalar(
         select(func.count()).select_from(Customer).where(Customer.whatsapp_consent.is_(True))
+    )
+    out.customers_with_email_consent = db.scalar(
+        select(func.count()).select_from(Customer).where(Customer.email_consent.is_(True))
     )
     return out
 
@@ -93,10 +99,7 @@ def send_test(data: WhatsAppTestIn, db: DbSession) -> WhatsAppMessageOut:
         "Mario Rossi", "Fiat Panda", "AB123CD", "Tagliando (messaggio di prova)",
         f"entro il {now:%d/%m/%Y}", workshop_contact(get_workshop_settings(db)),
     ]  # fmt: skip
-    try:
-        deliver(db, settings, row, settings.whatsapp_template_reminder, params)
-    except WhatsAppUnavailable:
-        pass  # l'errore è già registrato nella riga
+    deliver(db, settings, row, settings.whatsapp_template_reminder, params)
     if row.status != "inviato":
         raise HTTPException(status_code=502, detail=f"Invio non riuscito: {row.error}")
     return _message_out(row)

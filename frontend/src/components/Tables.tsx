@@ -2,8 +2,8 @@
 
 import type { MouseEvent, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import type { AppointmentOut, EstimateListItem, ReminderOut, WorkOrderListItem } from '../types'
-import { formatDate, formatKm, formatTime } from '../utils/format'
+import type { AppointmentOut, EstimateListItem, NoticeOut, ReminderOut, WorkOrderListItem } from '../types'
+import { formatDate, formatDateTime, formatKm, formatTime } from '../utils/format'
 import { Empty, Money, TableWrap } from './Common'
 import { StatusBadge } from './StatusBadge'
 
@@ -164,16 +164,35 @@ export function AppointmentTable({
   )
 }
 
+/** Avviso al cliente: stato, data di invio prevista o avvenuta ed eventuale motivo. */
+function NoticeCell({ notice: n }: { notice: NoticeOut }) {
+  const scheduled = n.send_date && (n.status === 'programmato' ? `Invio il ${formatDate(n.send_date)}` : n.status === 'da_reinviare' ? 'Scaduta senza intervento' : `Nuovo invio il ${formatDate(n.send_date)} se non interviene`)
+  const channel = n.channel === 'whatsapp' ? 'WhatsApp' : 'email'
+  const last = n.sent_at && (n.status === 'errore' ? `Ultimo tentativo: ${formatDateTime(n.sent_at)}` : `Ultimo avviso: ${channel}, ${formatDateTime(n.sent_at)}`)
+  return (
+    <>
+      <StatusBadge kind="notice" status={n.status} />
+      {[scheduled, n.reason, last, n.error].filter(Boolean).map((line, i) => (
+        <span key={i} className="mt-0.5 block max-w-60 text-xs break-words whitespace-normal text-slate-500">
+          {line}
+        </span>
+      ))}
+    </>
+  )
+}
+
 export function ReminderTable({
   items,
   empty = 'Nessun promemoria.',
   actions,
   showVehicle = true,
+  showNotice = false,
 }: {
   items: ReminderOut[]
   empty?: string
   actions?: (r: ReminderOut) => ReactNode
   showVehicle?: boolean
+  showNotice?: boolean
 }) {
   if (!items.length) return <Empty>{empty}</Empty>
   return (
@@ -187,6 +206,7 @@ export function ReminderTable({
             <th>Ultima</th>
             <th>Prossima</th>
             <th>Stato</th>
+            {showNotice && <th>Avviso al cliente</th>}
             {actions && <th className="text-right">Azioni</th>}
           </tr>
         </thead>
@@ -223,6 +243,7 @@ export function ReminderTable({
               <td>
                 <StatusBadge kind="due" status={r.due_status} />
               </td>
+              {showNotice && <td>{r.notice && <NoticeCell notice={r.notice} />}</td>}
               {actions && <td className="text-right whitespace-nowrap">{actions(r)}</td>}
             </tr>
           ))}

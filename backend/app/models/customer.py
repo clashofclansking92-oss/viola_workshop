@@ -33,6 +33,8 @@ class Customer(TimestampMixin, Base):
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     # Consenso a ricevere promemoria automatici su WhatsApp.
     whatsapp_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Consenso a ricevere promemoria automatici via email.
+    email_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     vehicles: Mapped[list[Vehicle]] = relationship(
         back_populates="customer", order_by="Vehicle.plate", passive_deletes=True

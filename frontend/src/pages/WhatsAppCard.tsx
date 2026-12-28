@@ -77,7 +77,7 @@ export function WhatsAppCard() {
     setFormError(null)
     try {
       setData(await whatsappService.update(payload))
-      toast.success('Impostazioni WhatsApp salvate.')
+      toast.success('Impostazioni dei promemoria salvate.')
     } catch (err) {
       const r = splitError(err)
       setErrors(r.fields)
@@ -102,22 +102,22 @@ export function WhatsAppCard() {
   }
 
   return (
-    <Card title="Promemoria automatici WhatsApp" actions={data && (data.configured ? <Badge color="green">Configurato</Badge> : <Badge color="slate">Non configurato</Badge>)}>
+    <Card title="Promemoria automatici" actions={data && (data.configured || data.email_configured ? <Badge color="green">Configurato</Badge> : <Badge color="slate">Non configurato</Badge>)}>
       {loading && !data && <Loading />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && form && (
         <div className="space-y-6">
-          {!data.configured && (
+          {!data.configured && !data.email_configured && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Per l'invio automatico serve WhatsApp Cloud API di Meta: imposta le variabili WHATSAPP_* nel file .env e riavvia i container (vedi README). Fino ad allora nessun messaggio parte da
-              solo.
+              Per l'invio automatico serve WhatsApp Cloud API di Meta (variabili WHATSAPP_*) oppure una casella email (variabili SMTP_*): compila il file .env e riavvia i container (vedi README).
+              Fino ad allora nessun messaggio parte da solo.
             </p>
           )}
           <form onSubmit={submit} className="space-y-4" noValidate>
             <FormError message={formError} />
             <div className="flex flex-col gap-2">
-              <Checkbox label="Invia i promemoria di manutenzione" checked={form.wa_auto_reminders} onChange={(e) => set({ wa_auto_reminders: e.target.checked })} />
-              <Checkbox label="Invia i promemoria del cambio gomme" checked={form.wa_auto_tires} onChange={(e) => set({ wa_auto_tires: e.target.checked })} />
+              <Checkbox label="Invia i promemoria di manutenzione (WhatsApp, in alternativa email)" checked={form.wa_auto_reminders} onChange={(e) => set({ wa_auto_reminders: e.target.checked })} />
+              <Checkbox label="Invia i promemoria del cambio gomme (solo WhatsApp)" checked={form.wa_auto_tires} onChange={(e) => set({ wa_auto_tires: e.target.checked })} />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <FormField label="Giorni di anticipo" error={errors.wa_days_before} hint="Prima della scadenza della manutenzione.">
@@ -141,11 +141,12 @@ export function WhatsAppCard() {
               />
             </div>
             <p className="text-xs text-slate-500">
-              I messaggi partono tra le 9 e le 19, solo ai clienti con il consenso WhatsApp nella loro scheda (ora: {data.customers_with_consent}). Ogni messaggio ha un costo stabilito da Meta.
+              I messaggi partono tra le 9 e le 19, solo ai clienti con il consenso nella loro scheda (ora: {data.customers_with_consent} WhatsApp, {data.customers_with_email_consent} email). Se la scadenza passa senza un intervento parte un
+              secondo avviso. Ogni messaggio WhatsApp ha un costo stabilito da Meta.
             </p>
             <div className="flex justify-end">
               <Button type="submit" loading={busy}>
-                Salva impostazioni WhatsApp
+                Salva impostazioni promemoria
               </Button>
             </div>
           </form>
@@ -172,6 +173,7 @@ export function WhatsAppCard() {
                     <tr>
                       <th>Data</th>
                       <th>Tipo</th>
+                      <th>Canale</th>
                       <th>Cliente</th>
                       <th>Targa</th>
                       <th>Esito</th>
@@ -182,7 +184,11 @@ export function WhatsAppCard() {
                       <tr key={m.id}>
                         <td>{formatDateTime(m.attempted_at)}</td>
                         <td>{KIND[m.kind]}</td>
-                        <td>{m.customer_name ?? m.phone}</td>
+                        <td>
+                          {m.channel === 'email' ? 'Email' : 'WhatsApp'}
+                          {m.manual && ' (manuale)'}
+                        </td>
+                        <td>{m.customer_name ?? (m.phone || m.email)}</td>
                         <td>{m.plate ?? '—'}</td>
                         <td>
                           <Badge color={STATUS[m.status].color}>{STATUS[m.status].label}</Badge>
@@ -194,7 +200,7 @@ export function WhatsAppCard() {
                 </table>
               </TableWrap>
             )}
-            <p className="mt-2 text-xs text-slate-500">«Inviato» significa accettato da WhatsApp: la consegna sul telefono del cliente non viene verificata.</p>
+            <p className="mt-2 text-xs text-slate-500">«Inviato» significa accettato da WhatsApp o dal provider email: la consegna al cliente non viene verificata.</p>
           </div>
         </div>
       )}

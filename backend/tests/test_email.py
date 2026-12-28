@@ -4,6 +4,7 @@ import pytest
 
 from app.core.config import get_settings
 from app.models import Customer, MaintenanceReminder, Vehicle
+from app.services.email import EmailRejected, EmailSendError, EmailUncertain, send_email
 
 URL = "/api/notifications/email/test"
 
@@ -87,3 +88,32 @@ def test_customer_email_still_works(auth_client, vehicle, smtp):
 
 def test_email_test_requires_login(client):
     assert client.post(URL, json={"to": "prova@example.com"}).status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (smtplib.SMTPRecipientsRefused({"a@example.com": (550, b"no")}), EmailRejected),
+        (smtplib.SMTPDataError(554, b"spam"), EmailRejected),
+        (smtplib.SMTPServerDisconnected("caduta"), EmailUncertain),
+        (TimeoutError("tempo scaduto"), EmailUncertain),
+    ],
+)
+def test_send_errors_are_classified(smtp, monkeypatch, error, expected):
+    cfg, _ = smtp
+
+    def fail(*_):
+        raise error
+
+    monkeypatch.setattr(smtplib.SMTP, "send_message", fail)
+    with pytest.raises(EmailSendError) as info:
+        send_email(cfg, "a@example.com", "Oggetto", "Testo")
+    assert type(info.value) is expected
+
+
+def test_wrong_password_is_a_general_problem(smtp):
+    cfg, _ = smtp
+    cfg.smtp_password = "sbagliata"
+    with pytest.raises(EmailSendError) as info:
+        send_email(cfg, "a@example.com", "Oggetto", "Testo")
+    assert type(info.value) is EmailSendError

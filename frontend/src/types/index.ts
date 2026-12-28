@@ -57,6 +57,7 @@ export interface CustomerIn {
   city: string
   notes: string
   whatsapp_consent: boolean
+  email_consent: boolean
 }
 
 export interface CustomerOut extends CustomerIn {
@@ -331,12 +332,35 @@ export interface ReminderIn {
   notes: string
 }
 
+export type NoticeStatus =
+  | 'programmato'
+  | 'inviato'
+  | 'inviato_manuale'
+  | 'errore'
+  | 'in_invio'
+  | 'bloccato'
+  | 'da_reinviare'
+  | 'disattivato'
+  | 'non_previsto'
+
+/** Avviso al cliente collegato a un promemoria. */
+export interface NoticeOut {
+  status: NoticeStatus
+  reason: string
+  send_date: string | null
+  channel: 'whatsapp' | 'email' | null
+  sent_at: string | null
+  error: string
+  blocked: boolean
+}
+
 export interface ReminderOut extends ReminderIn {
   id: number
   status: ReminderStatus
   due_status: DueStatus
   vehicle: VehicleRef
   customer: CustomerRef
+  notice: NoticeOut | null
 }
 
 export interface ReminderCompleteIn {
@@ -396,14 +420,19 @@ export interface WhatsAppSettingsIn {
 
 export interface WhatsAppSettings extends WhatsAppSettingsIn {
   configured: boolean
+  email_configured: boolean
   customers_with_consent: number
+  customers_with_email_consent: number
 }
 
 export interface WhatsAppMessage {
   id: number
   kind: 'reminder' | 'tires' | 'test'
   status: 'in_invio' | 'inviato' | 'errore'
+  channel: 'whatsapp' | 'email'
+  manual: boolean
   phone: string
+  email: string
   error: string
   attempted_at: string
   customer_name: string | null

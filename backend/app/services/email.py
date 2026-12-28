@@ -13,7 +13,15 @@ class EmailNotConfigured(Exception):
 
 
 class EmailSendError(Exception):
-    pass
+    """Invio non riuscito (rete, credenziali, provider): sicuramente non inviata."""
+
+
+class EmailRejected(EmailSendError):
+    """Il provider ha rifiutato questo messaggio o questo destinatario."""
+
+
+class EmailUncertain(EmailSendError):
+    """Connessione interrotta durante la consegna: l'email potrebbe essere partita."""
 
 
 def send_email(
@@ -33,13 +41,14 @@ def send_email(
     msg = EmailMessage()
     msg["From"] = formataddr((display_name, sender)) if display_name else sender
     msg["To"] = to
-    msg["Subject"] = subject
+    msg["Subject"] = " ".join(subject.split())  # un a capo non è ammesso nelle intestazioni
     msg["Message-ID"] = make_msgid()
     msg.set_content(text)
     if attachment:
         filename, data = attachment
         msg.add_attachment(data, maintype="application", subtype="pdf", filename=filename)
 
+    accepted = False
     context = ssl.create_default_context()
     try:
         if settings.smtp_security == "ssl":
@@ -53,6 +62,15 @@ def send_email(
                 server.starttls(context=context)
             if settings.smtp_username:
                 server.login(settings.smtp_username, settings.smtp_password)
-            server.send_message(msg)
+            try:
+                server.send_message(msg)
+            except (smtplib.SMTPServerDisconnected, OSError) as exc:
+                # SMTPException deriva da OSError: i rifiuti espliciti vanno distinti.
+                if isinstance(exc, smtplib.SMTPException) and not isinstance(exc, smtplib.SMTPServerDisconnected):
+                    raise EmailRejected(str(exc)) from exc
+                raise EmailUncertain(str(exc)) from exc
+            accepted = True
     except (smtplib.SMTPException, OSError) as exc:
+        if accepted:
+            return  # errore solo nella chiusura della connessione
         raise EmailSendError(str(exc)) from exc

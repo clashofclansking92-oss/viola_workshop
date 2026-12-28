@@ -26,6 +26,7 @@ from app.schemas.work_order import (
     WorkOrderListItem,
 )
 from app.services.costs import estimate_totals, line_total, work_order_totals
+from app.services.reminder_notices import Notice
 from app.services.reminders import due_status
 
 
@@ -130,7 +131,9 @@ def estimate_detail(e: Estimate) -> EstimateDetail:
     )
 
 
-def reminder_out(r: MaintenanceReminder, today: dt.date | None = None) -> ReminderOut:
+def reminder_out(
+    r: MaintenanceReminder, today: dt.date | None = None, notice: Notice | None = None
+) -> ReminderOut:
     today = today or dt.date.today()
     return ReminderOut.model_validate(
         {
@@ -138,6 +141,7 @@ def reminder_out(r: MaintenanceReminder, today: dt.date | None = None) -> Remind
             "due_status": due_status(r, r.vehicle.mileage, today),
             "vehicle": vehicle_ref(r.vehicle),
             "customer": customer_ref(r.vehicle.customer),
+            "notice": notice,
         }
     )
 
